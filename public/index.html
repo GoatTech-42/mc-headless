@@ -104,6 +104,8 @@ pre.logs{font:14px/1.6 var(--mono);background:#090909;border:1px solid #242424;b
   .grid{grid-template-columns:1fr;gap:16px}
   nav.side{display:none}
   .tabbar{display:flex;width:100%;flex:none;position:static;margin:8px 0 max(12px,env(safe-area-inset-bottom));padding:6px;z-index:5;background:#111}
+  .tabbar button{display:flex;flex:1;min-width:0;justify-content:center;align-items:center;gap:7px;background:none;border:0;padding:11px 4px;border-radius:6px;color:var(--mute);font-size:14px;font-weight:500}
+  .tabbar button.on{background:#292929;color:var(--ink)}
   #app{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
   header{flex:none}
   nav.side{flex:none}
