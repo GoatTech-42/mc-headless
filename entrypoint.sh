@@ -181,11 +181,8 @@ if [ -d /app/scripts ]; then
   for f in /app/scripts/*.py; do
     [ -f "$f" ] || continue
     name="$(basename "$f")"
-    destination="$GDIR/minescript/$name"
-    if [ ! -e "$destination" ] && [ ! -L "$destination" ]; then
-      ( set -o noclobber; cat "$f" > "$destination" ) || exit 1
-      log "installed minescript script $name"
-    fi
+    cp -f "$f" "$GDIR/minescript/$name"
+    log "installed minescript script $name"
   done
 fi
 

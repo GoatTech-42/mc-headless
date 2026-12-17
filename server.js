@@ -880,7 +880,7 @@ app.get('/api/scripts', (_req, res) => {
   });
 });
 
-// Drafts are inert. Installed scripts can be edited when the game process is stopped.
+// Script library: dashboard files are inert drafts, never in Minescript's search path.
 const LIBRARY_LIMIT = 32 * 1024;
 const LIBRARY_FILES = 40;
 const LIBRARY_NAME = /^[a-z][a-z0-9_]{0,39}\.py$/;
@@ -956,7 +956,7 @@ app.get('/api/script-library/:kind/:name', (req, res) => {
     const n = fs.readSync(fd, bytes, 0, bytes.length, 0);
     if (n > LIBRARY_LIMIT) return bad(res, 413, 'Script is too large to show');
     const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, n));
-    return res.json({ name, source, revision: draftRevision(source) });
+    return res.json({ name, source, revision: kind === 'drafts' ? draftRevision(source) : null });
   } catch (e) { return libraryError(e, res); }
   finally { if (fd !== undefined) fs.closeSync(fd); }
 });
@@ -1003,56 +1003,6 @@ app.put('/api/script-library/drafts/:name', (req, res) => {
   } catch (e) { return libraryError(e, res); }
   finally { if (temp) try { fs.unlinkSync(temp); } catch {} }
 });
-// Installed scripts may be replaced only while the launcher is held, so no
-// running job or its later imports can pick up an edit partway through a run.
-app.put('/api/script-library/installed/:name', async (req, res) => {
-  if (!libraryWriteAllowed(req) || !req.is('application/json')) return bad(res, 403, 'Script writes need the dashboard');
-  const { name } = req.params;
-  const { source, revision } = req.body || {};
-  if (!libraryFilename('installed', name)) return bad(res, 404, 'Installed script not found');
-  if (!draftText(source) || typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision))
-    return bad(res, 400, 'Python text and a valid revision are required');
-  const content = Buffer.from(source, 'utf8');
-  if (content.length > LIBRARY_LIMIT) return bad(res, 413, 'Scripts must be 32 KiB or less');
-  const syntax = require('child_process').spawnSync('python3', ['-I', '-c', 'import sys; compile(sys.stdin.buffer.read(), "script.py", "exec")'],
-    { input: content, timeout: 2000, maxBuffer: 32 * 1024, stdio: ['pipe', 'ignore', 'ignore'] });
-  if (syntax.error || syntax.signal) return bad(res, 503, 'Python syntax check unavailable');
-  if (syntax.status !== 0) return bad(res, 400, 'Python syntax check failed. Nothing was saved.');
-  let temporary;
-  try {
-    if (gameLaunchStatus().phase !== 'held' || isRunning()) return bad(res, 409, 'Stop the client process before saving an installed script. Your edits are still here.');
-    const dir = libraryRoot('installed');
-    const target = path.join(dir, name);
-    const sourceFd = fs.openSync(target, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-    let prior;
-    try {
-      prior = fs.fstatSync(sourceFd);
-      if (!prior.isFile() || prior.nlink !== 1 || prior.size > LIBRARY_LIMIT) return bad(res, 404, 'Installed script not found');
-      const bytes = Buffer.alloc(LIBRARY_LIMIT + 1);
-      const size = fs.readSync(sourceFd, bytes, 0, bytes.length, 0);
-      if (size > LIBRARY_LIMIT || draftRevision(bytes.subarray(0, size)) !== revision)
-        return bad(res, 409, 'Installed script changed; reopen it before saving');
-    } finally { fs.closeSync(sourceFd); }
-    const candidate = path.join(dir, '.install-edit-' + require('crypto').randomBytes(16).toString('hex'));
-    const out = fs.openSync(candidate, 'wx', prior.mode & 0o777);
-    temporary = candidate;
-    try {
-      fs.writeFileSync(out, content);
-      const mode = fs.fstatSync(out);
-      if (mode.uid !== prior.uid || mode.gid !== prior.gid) fs.fchownSync(out, prior.uid, prior.gid);
-      fs.fchmodSync(out, prior.mode & 0o777);
-      fs.fsyncSync(out);
-    } finally { fs.closeSync(out); }
-    const current = fs.lstatSync(target);
-    if (!current.isFile() || current.ino !== prior.ino || current.dev !== prior.dev || current.mtimeMs !== prior.mtimeMs)
-      return bad(res, 409, 'Installed script changed; reopen it before saving');
-    fs.renameSync(temporary, target);
-    temporary = undefined;
-    return res.json({ name, revision: draftRevision(content), effective: 'next-start' });
-  } catch (e) { return libraryError(e, res); }
-  finally { if (temporary) try { fs.unlinkSync(temporary); } catch {} }
-});
-
 app.delete('/api/script-library/drafts/:name', (req, res) => {
   if (!libraryWriteAllowed(req)) return bad(res, 403, 'Draft writes need the dashboard');
   const { name } = req.params;

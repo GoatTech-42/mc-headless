@@ -199,7 +199,7 @@ pre.logs{font:12px/1.5 var(--mono);background:rgba(0,0,0,.35);border-radius:12px
     </section>
     <details class="card glass library" id="library">
       <summary>Script library</summary>
-      <p class="sub">Edit installed scripts while the client is stopped, or save drafts separately. Installed changes apply on the next script start.</p>
+      <p class="sub">View installed dashboard scripts or edit a draft. Drafts are stored separately and never run from here.</p>
       <div class="library-cols">
         <div>
           <h3>Installed</h3><div class="library-list" id="library-installed"></div>
@@ -417,8 +417,8 @@ function renderLibraryFile(kind, name, source, revision = null) {
   $('library-source').value = source;
   librarySaved = { name, source };
   $('library-name').readOnly = !!kind;
-  $('library-source').readOnly = false;
-  $('library-save').textContent = kind === 'installed' ? 'Save installed script' : 'Save draft';
+  $('library-source').readOnly = kind === 'installed';
+  $('library-save').hidden = kind === 'installed';
   $('library-copy').hidden = kind !== 'installed';
   $('library-delete').hidden = kind !== 'drafts';
   $('library-open-label').hidden = !!kind;
@@ -449,7 +449,7 @@ async function refreshLibrary() {
           try {
             const result = await libraryRequest('/' + kind + '/' + encodeURIComponent(name));
             renderLibraryFile(kind, result.name, result.source, result.revision);
-            libraryStatus(kind === 'installed' ? 'Stop the client process before saving. Changes apply on the next script start.' : 'Draft only. Saving does not change the client.');
+            libraryStatus(kind === 'installed' ? 'Installed script, read-only. Use Edit a copy to make a draft.' : 'Draft only. Saving does not change the client.');
           } catch (e) { libraryStatus(e.message); }
         };
         list.append(b);
@@ -487,16 +487,16 @@ $('library-open').onchange = async () => {
 };
 $('library-form').onsubmit = async (event) => {
   event.preventDefault();
+  if (librarySelection?.kind === 'installed') return;
   const name = $('library-name').value.trim(); const source = $('library-source').value;
   const current = librarySelection;
   $('library-save').disabled = true;
   try {
-    const kind = current?.kind || 'drafts';
-    const url = '/' + kind + (current ? '/' + encodeURIComponent(current.name) : '');
+    const url = '/drafts' + (current ? '/' + encodeURIComponent(current.name) : '');
     const d = await libraryRequest(url, current ? 'PUT' : 'POST', { name, source, revision: current?.revision });
-    const revision = d.revision || (await libraryRequest('/' + kind + '/' + encodeURIComponent(name))).revision;
-    renderLibraryFile(kind, name, source, revision);
-    libraryStatus(kind === 'installed' ? 'Installed script saved. It takes effect on the next start.' : 'Draft saved. No client changes.'); await refreshLibrary();
+    const revision = d.revision || (await libraryRequest('/drafts/' + encodeURIComponent(name))).revision;
+    renderLibraryFile('drafts', name, source, revision);
+    libraryStatus('Draft saved. No client changes.'); await refreshLibrary();
   } catch (e) { libraryStatus(e.message); }
   finally { $('library-save').disabled = false; }
 };

@@ -65,18 +65,8 @@ test('authenticated script library isolates inert drafts and allows a private CR
     assert.equal((await send(base + '/drafts/linked.py', 'DELETE')).status, 404);
     assert.equal((await send(base + '/installed/%2e%2e%2fprivate.txt')).status, 404);
     const view = await send(base + '/installed/afk.py');
-    const prior = await view.json();
-    assert.equal(prior.source, '# installed fixture\n');
-    assert.match(prior.revision, /^[a-f0-9]{64}$/);
-    const edit = { source: '# edited while stopped\n', revision: prior.revision };
-    assert.equal((await send(base + '/installed/afk.py', 'PUT', edit, { noIntent: true })).status, 403);
-    assert.equal((await send(base + '/installed/afk.py', 'PUT', edit, { origin: 'https://cross-origin.invalid' })).status, 403);
-    assert.equal((await send(base + '/installed/grinder.py', 'PUT', edit)).status, 404);
-    assert.equal((await send(base + '/installed/afk.py', 'PUT', { ...edit, source: 'for syntax' })).status, 400);
-    const replacement = await send(base + '/installed/afk.py', 'PUT', edit);
-    assert.equal(replacement.status, 200);
-    assert.equal((await replacement.json()).effective, 'next-start');
-    assert.equal((await send(base + '/installed/afk.py', 'PUT', edit)).status, 409);
+    assert.equal((await view.json()).source, '# installed fixture\n');
+    assert.equal((await send(base + '/installed/afk.py', 'PUT', fixture)).status, 404);
     assert.equal((await send(base + '/installed/afk.py', 'DELETE')).status, 404);
     for (const name of ['../evil.py', 'foo/bar.py', '.hidden.py', 'shell.sh', 'hello.PY', 'x.py\0']) {
       assert.equal((await send(base + '/drafts', 'POST', { ...fixture, name })).status, 400, name);
@@ -103,7 +93,7 @@ test('authenticated script library isolates inert drafts and allows a private CR
     assert.equal((await send(base + '/drafts/note.py', 'DELETE', undefined, { noAuth: true })).status, 401);
     assert.equal((await send(base + '/drafts/note.py', 'DELETE')).status, 204);
     assert.equal((await send(base + '/drafts/note.py')).status, 404);
-    assert.equal(fs.readFileSync(path.join(mods, 'afk.py'), 'utf8'), edit.source);
+    assert.equal(fs.readFileSync(path.join(mods, 'afk.py'), 'utf8'), '# installed fixture\n');
     assert.equal(fs.readFileSync(path.join(root, 'private.txt'), 'utf8'), 'fixture outside library');
     assert.equal(fs.existsSync(path.join(mods, 'config.txt')), false);
     fs.renameSync(drafts, path.join(root, 'old-drafts'));
