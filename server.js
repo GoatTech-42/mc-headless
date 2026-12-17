@@ -300,7 +300,7 @@ function gameInfo() {
   const file = path.join(GDIR, 'logs', 'latest.log');
   let st;
   try { st = fs.statSync(file); } catch { return { game: 'menu', lines: [], joinIdx: -1 }; }
-  const key = `${st.mtimeMs}:${st.size}`;
+  const key = `${st.dev}:${st.ino}:${st.mtimeMs}:${st.size}`;
   if (gameCache.key === key && gameCache.info) return gameCache.info;
   let lines = [];
   try { lines = fs.readFileSync(file, 'utf8').split('\n'); } catch {}
@@ -469,13 +469,103 @@ app.post('/api/press', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/logs', (req, res) => {
-  const lines = Math.min(Math.max(Number(req.query.lines) || 200, 1), 2000);
-  res.json({
-    game: tail(path.join(GDIR, 'logs', 'latest.log'), lines),
-    entrypoint: tail(path.join(LOGS, 'entrypoint.log'), lines),
-    dashboard: tail(path.join(LOGS, 'dashboard.log'), lines),
-  });
+// Current Minecraft launch only. The worker publishes its private ready marker
+// after the game starts, and Mojang opens a newly created latest.log each launch.
+const GAME_LOG = path.join(GDIR, 'logs', 'latest.log');
+const DASH_STARTED = Date.now();
+const READY_FILE = process.env.MC_LAUNCH_READY || '/run/mcheadless/ready';
+function gameLaunchStatus() { return { phase: fs.existsSync(READY_FILE) && isRunning() ? 'running' : 'held' }; }
+function currentMinecraftLog() {
+  const readyStat = fs.statSync(READY_FILE);
+  const ready = fs.readFileSync(READY_FILE, 'utf8').trim();
+  const info = fs.statSync(GAME_LOG);
+  if (!/^[a-f0-9]{32}$/.test(ready) || !info.isFile() || info.birthtimeMs < Math.max(DASH_STARTED, Math.floor(readyStat.mtimeMs))) return null;
+  return { id: `${ready}:${info.dev}:${info.ino}`, dev: info.dev, ino: info.ino };
+}
+function currentLog() { try { return currentMinecraftLog(); } catch { return null; } }
+function latestMinecraftLines(log) {
+  const fd = fs.openSync(GAME_LOG, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile() || st.dev !== log.dev || st.ino !== log.ino) return '';
+    const start = Math.max(0, st.size - 256 * 1024);
+    const buffer = Buffer.alloc(st.size - start);
+    const got = fs.readSync(fd, buffer, 0, buffer.length, start);
+    const text = buffer.subarray(0, got).toString('utf8');
+    const lines = text.split(/\r?\n/);
+    if (start) lines.shift(); // avoid displaying the truncated first line
+    if (lines.at(-1) === '') lines.pop();
+    return lines.slice(-20).join('\n');
+  } finally { fs.closeSync(fd); }
+}
+app.get('/api/logs', async (_req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const state = gameLaunchStatus();
+    const log = state.phase === 'running' && currentLog();
+    const game = log ? latestMinecraftLines(log) : '';
+    if (log && currentLog()?.id === log.id) return res.json({ game, state: 'running' });
+    res.json({ game: '', state: state.phase === 'held' ? 'parked' : 'waiting' });
+  } catch { res.status(503).json({ error: 'Minecraft logs unavailable' }); }
+});
+
+const CAMERA_PERIOD = 60_000;
+const CAPTURE_PATH = path.join(__dirname, 'camera-capture.py');
+const CAMERA_STATUSES = { parked: 'parked', waiting: 'waiting', unavailable: 'unavailable', live: 'live' };
+let camera = null; // sole snapshot, in memory, never written to disk
+let cameraAttempt = 0;
+let cameraScope = '';
+let cameraBusy = false;
+function captureCameraPng() {
+  return new Promise((resolve, reject) => require('child_process').execFile(
+    'python3', [CAPTURE_PATH, ':99'], { timeout: 5000, maxBuffer: 1024 * 1024, encoding: 'buffer' },
+    (error, png) => error || !png.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+      ? reject(new Error('Minecraft frame unavailable')) : resolve(png)));
+}
+async function cameraContext() {
+  const state = gameLaunchStatus();
+  if (state.phase === 'held') return { status: CAMERA_STATUSES.parked };
+  const log = state.phase === 'running' && currentLog();
+  const game = log && gameInfo();
+  if (!game || game.game !== 'in-world' || game.joinIdx < 0) return { status: CAMERA_STATUSES.waiting };
+  return { status: CAMERA_STATUSES.live, id: `${log.id}:${game.joinIdx}:${game.lines[game.joinIdx]}` };
+}
+async function captureCamera() {
+  if (cameraBusy) return;
+  cameraBusy = true;
+  try {
+    const pre = await cameraContext();
+    if (pre.status !== CAMERA_STATUSES.live) { camera = null; cameraScope = ''; return; }
+    if (pre.id !== cameraScope) { cameraScope = pre.id; camera = null; cameraAttempt = 0; }
+    if (Date.now() - cameraAttempt < CAMERA_PERIOD) return;
+    cameraAttempt = Date.now();
+    const png = await captureCameraPng();
+    const post = await cameraContext();
+    if (post.id === pre.id) camera = { scope: pre.id, png, at: Date.now() };
+  } catch { camera = null; }
+  finally { cameraBusy = false; }
+}
+setInterval(captureCamera, 5000).unref();
+async function getCamera() {
+  const context = await cameraContext();
+  if (context.status !== CAMERA_STATUSES.live) return { status: context.status, frame: null };
+  const frame = camera?.scope === context.id && Date.now() - camera.at <= CAMERA_PERIOD + 12_000 ? camera : null;
+  return { status: frame ? CAMERA_STATUSES.live : cameraScope === context.id && cameraAttempt && !cameraBusy ? CAMERA_STATUSES.unavailable : CAMERA_STATUSES.waiting, frame };
+}
+app.get('/api/camera', async (_req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const result = await getCamera();
+    res.json({ status: result.status, capturedAt: result.frame?.at || null });
+  } catch { res.status(503).json({ status: CAMERA_STATUSES.unavailable }); }
+});
+app.get('/api/camera/frame', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const { frame } = await getCamera();
+    if (!frame || String(frame.at) !== String(req.query.v)) return res.sendStatus(404);
+    res.type('png').send(frame.png);
+  } catch { res.sendStatus(503); }
 });
 
 app.post('/api/connect', (req, res) => {
@@ -790,7 +880,7 @@ app.get('/api/scripts', (_req, res) => {
   });
 });
 
-// Script library: dashboard files are inert drafts, never in Minescript's search path.
+// Drafts are inert. Installed scripts can be edited when the game process is stopped.
 const LIBRARY_LIMIT = 32 * 1024;
 const LIBRARY_FILES = 40;
 const LIBRARY_NAME = /^[a-z][a-z0-9_]{0,39}\.py$/;
@@ -866,7 +956,7 @@ app.get('/api/script-library/:kind/:name', (req, res) => {
     const n = fs.readSync(fd, bytes, 0, bytes.length, 0);
     if (n > LIBRARY_LIMIT) return bad(res, 413, 'Script is too large to show');
     const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, n));
-    return res.json({ name, source, revision: kind === 'drafts' ? draftRevision(source) : null });
+    return res.json({ name, source, revision: draftRevision(source) });
   } catch (e) { return libraryError(e, res); }
   finally { if (fd !== undefined) fs.closeSync(fd); }
 });
@@ -913,6 +1003,56 @@ app.put('/api/script-library/drafts/:name', (req, res) => {
   } catch (e) { return libraryError(e, res); }
   finally { if (temp) try { fs.unlinkSync(temp); } catch {} }
 });
+// Installed scripts may be replaced only while the launcher is held, so no
+// running job or its later imports can pick up an edit partway through a run.
+app.put('/api/script-library/installed/:name', async (req, res) => {
+  if (!libraryWriteAllowed(req) || !req.is('application/json')) return bad(res, 403, 'Script writes need the dashboard');
+  const { name } = req.params;
+  const { source, revision } = req.body || {};
+  if (!libraryFilename('installed', name)) return bad(res, 404, 'Installed script not found');
+  if (!draftText(source) || typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision))
+    return bad(res, 400, 'Python text and a valid revision are required');
+  const content = Buffer.from(source, 'utf8');
+  if (content.length > LIBRARY_LIMIT) return bad(res, 413, 'Scripts must be 32 KiB or less');
+  const syntax = require('child_process').spawnSync('python3', ['-I', '-c', 'import sys; compile(sys.stdin.buffer.read(), "script.py", "exec")'],
+    { input: content, timeout: 2000, maxBuffer: 32 * 1024, stdio: ['pipe', 'ignore', 'ignore'] });
+  if (syntax.error || syntax.signal) return bad(res, 503, 'Python syntax check unavailable');
+  if (syntax.status !== 0) return bad(res, 400, 'Python syntax check failed. Nothing was saved.');
+  let temporary;
+  try {
+    if (gameLaunchStatus().phase !== 'held' || isRunning()) return bad(res, 409, 'Stop the client process before saving an installed script. Your edits are still here.');
+    const dir = libraryRoot('installed');
+    const target = path.join(dir, name);
+    const sourceFd = fs.openSync(target, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    let prior;
+    try {
+      prior = fs.fstatSync(sourceFd);
+      if (!prior.isFile() || prior.nlink !== 1 || prior.size > LIBRARY_LIMIT) return bad(res, 404, 'Installed script not found');
+      const bytes = Buffer.alloc(LIBRARY_LIMIT + 1);
+      const size = fs.readSync(sourceFd, bytes, 0, bytes.length, 0);
+      if (size > LIBRARY_LIMIT || draftRevision(bytes.subarray(0, size)) !== revision)
+        return bad(res, 409, 'Installed script changed; reopen it before saving');
+    } finally { fs.closeSync(sourceFd); }
+    const candidate = path.join(dir, '.install-edit-' + require('crypto').randomBytes(16).toString('hex'));
+    const out = fs.openSync(candidate, 'wx', prior.mode & 0o777);
+    temporary = candidate;
+    try {
+      fs.writeFileSync(out, content);
+      const mode = fs.fstatSync(out);
+      if (mode.uid !== prior.uid || mode.gid !== prior.gid) fs.fchownSync(out, prior.uid, prior.gid);
+      fs.fchmodSync(out, prior.mode & 0o777);
+      fs.fsyncSync(out);
+    } finally { fs.closeSync(out); }
+    const current = fs.lstatSync(target);
+    if (!current.isFile() || current.ino !== prior.ino || current.dev !== prior.dev || current.mtimeMs !== prior.mtimeMs)
+      return bad(res, 409, 'Installed script changed; reopen it before saving');
+    fs.renameSync(temporary, target);
+    temporary = undefined;
+    return res.json({ name, revision: draftRevision(content), effective: 'next-start' });
+  } catch (e) { return libraryError(e, res); }
+  finally { if (temporary) try { fs.unlinkSync(temporary); } catch {} }
+});
+
 app.delete('/api/script-library/drafts/:name', (req, res) => {
   if (!libraryWriteAllowed(req)) return bad(res, 403, 'Draft writes need the dashboard');
   const { name } = req.params;

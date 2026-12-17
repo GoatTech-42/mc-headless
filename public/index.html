@@ -130,6 +130,7 @@ pre.logs{font:12px/1.5 var(--mono);background:rgba(0,0,0,.35);border-radius:12px
 .library-file{position:absolute;width:1px;height:1px;opacity:0}
 .library-actions:focus-within label:has(+ input:focus-visible){outline:2px solid currentColor;outline-offset:3px}
 @media(max-width:720px){.library-cols{grid-template-columns:1fr;gap:12px}#library-form input,#library-form textarea{font-size:16px}#library-source{height:212px}}
+.camera{margin-top:16px}.camera h2{font-size:16px;margin:0 0 6px}.camera #camera-frame{display:block;max-width:100%;width:100%;height:auto;border-radius:8px;margin:10px 0;background:#0a0a0a}.camera #camera-frame[hidden]{display:none}.session-log{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -190,9 +191,15 @@ pre.logs{font:12px/1.5 var(--mono);background:rgba(0,0,0,.35);border-radius:12px
         </div>
       </section>
     </div>
+    <section class="card glass camera" aria-labelledby="camera-heading">
+      <h2 id="camera-heading">Camera</h2>
+      <p class="sub">Latest in-game screenshot, updated every minute.</p>
+      <img id="camera-frame" alt="Latest Minecraft game view" hidden>
+      <p class="sub" id="camera-state" role="status">Waiting for camera status.</p>
+    </section>
     <details class="card glass library" id="library">
       <summary>Script library</summary>
-      <p class="sub">View installed dashboard scripts or edit a draft. Drafts are stored separately and never run from here.</p>
+      <p class="sub">Edit installed scripts while the client is stopped, or save drafts separately. Installed changes apply on the next script start.</p>
       <div class="library-cols">
         <div>
           <h3>Installed</h3><div class="library-list" id="library-installed"></div>
@@ -253,8 +260,9 @@ pre.logs{font:12px/1.5 var(--mono);background:rgba(0,0,0,.35);border-radius:12px
 
   <div class="pane" id="pane-logs">
     <section class="card glass">
-      <div class="seg" id="logseg"><button data-log="game" class="on">Game</button><button data-log="entrypoint">Boot</button><button data-log="dashboard">Dashboard</button></div>
-      <pre class="logs" id="logbox">Loading</pre>
+      <h2>Minecraft logs</h2>
+      <p class="sub">Current session · latest 20 lines</p>
+      <pre class="logs session-log" id="logbox" aria-label="Minecraft session logs" tabindex="0">Waiting for Minecraft session logs.</pre>
     </section>
   </div>
 </div>
@@ -409,8 +417,8 @@ function renderLibraryFile(kind, name, source, revision = null) {
   $('library-source').value = source;
   librarySaved = { name, source };
   $('library-name').readOnly = !!kind;
-  $('library-source').readOnly = kind === 'installed';
-  $('library-save').hidden = kind === 'installed';
+  $('library-source').readOnly = false;
+  $('library-save').textContent = kind === 'installed' ? 'Save installed script' : 'Save draft';
   $('library-copy').hidden = kind !== 'installed';
   $('library-delete').hidden = kind !== 'drafts';
   $('library-open-label').hidden = !!kind;
@@ -441,7 +449,7 @@ async function refreshLibrary() {
           try {
             const result = await libraryRequest('/' + kind + '/' + encodeURIComponent(name));
             renderLibraryFile(kind, result.name, result.source, result.revision);
-            libraryStatus(kind === 'installed' ? 'Installed script, read-only. Use Edit a copy to make a draft.' : 'Draft only. Saving does not change the client.');
+            libraryStatus(kind === 'installed' ? 'Stop the client process before saving. Changes apply on the next script start.' : 'Draft only. Saving does not change the client.');
           } catch (e) { libraryStatus(e.message); }
         };
         list.append(b);
@@ -479,16 +487,16 @@ $('library-open').onchange = async () => {
 };
 $('library-form').onsubmit = async (event) => {
   event.preventDefault();
-  if (librarySelection?.kind === 'installed') return;
   const name = $('library-name').value.trim(); const source = $('library-source').value;
   const current = librarySelection;
   $('library-save').disabled = true;
   try {
-    const url = '/drafts' + (current ? '/' + encodeURIComponent(current.name) : '');
+    const kind = current?.kind || 'drafts';
+    const url = '/' + kind + (current ? '/' + encodeURIComponent(current.name) : '');
     const d = await libraryRequest(url, current ? 'PUT' : 'POST', { name, source, revision: current?.revision });
-    const revision = d.revision || (await libraryRequest('/drafts/' + encodeURIComponent(name))).revision;
-    renderLibraryFile('drafts', name, source, revision);
-    libraryStatus('Draft saved. No client changes.'); await refreshLibrary();
+    const revision = d.revision || (await libraryRequest('/' + kind + '/' + encodeURIComponent(name))).revision;
+    renderLibraryFile(kind, name, source, revision);
+    libraryStatus(kind === 'installed' ? 'Installed script saved. It takes effect on the next start.' : 'Draft saved. No client changes.'); await refreshLibrary();
   } catch (e) { libraryStatus(e.message); }
   finally { $('library-save').disabled = false; }
 };
@@ -516,17 +524,47 @@ async function pollTelemetry() {
     $('inv').innerHTML = d.inventory === null ? '<div>inventory unknown</div>' : (d.inventory || []).slice(0, 12).map((i) => `<div>${esc(i.name)}<b>${esc(i.count)}</b></div>`).join('');
   } catch { none('Telemetry unavailable.'); }
 }
-let logs = {}, curLog = 'game';
-function drawLog() { const v = logs[curLog]; const b = $('logbox'); b.textContent = v && v.length ? v : 'No logs yet'; b.scrollTop = b.scrollHeight; }
-document.querySelectorAll('#logseg button').forEach((b) => b.onclick = () => { curLog = b.dataset.log; document.querySelectorAll('#logseg button').forEach((x) => x.classList.toggle('on', x === b)); drawLog(); });
-async function pollLogs() { try { const r = await apiFetch('/api/logs?lines=120'); if (!r.ok) return; logs = await r.json(); drawLog(); } catch {} }
+let cameraAt = null, cameraReq = 0;
+function clearCamera(message) {
+  cameraAt = null;
+  const image = $('camera-frame'); image.hidden = true; image.removeAttribute('src');
+  $('camera-state').textContent = message;
+}
+async function pollCamera() {
+  const id = ++cameraReq;
+  try {
+    const r = await apiFetch('/api/camera'); if (!r.ok) throw new Error('camera unavailable');
+    const d = await r.json(); if (id !== cameraReq || !authed) return;
+    if (d.status !== 'live' || !Number.isSafeInteger(d.capturedAt)) {
+      clearCamera(d.status === 'parked' ? 'Client parked. The camera starts when you enter a world.' : d.status === 'waiting' ? 'Waiting for an in-world frame.' : 'No frame available right now.');
+      return;
+    }
+    if (cameraAt === d.capturedAt) return;
+    const image = $('camera-frame'), src = '/api/camera/frame?v=' + d.capturedAt;
+    cameraAt = d.capturedAt;
+    image.onload = () => { if (cameraAt === d.capturedAt && authed) { image.hidden = false; $('camera-state').textContent = 'Captured at ' + new Date(d.capturedAt).toLocaleTimeString(); } };
+    image.onerror = () => { if (cameraAt === d.capturedAt) clearCamera('No frame available right now.'); };
+    image.src = src;
+  } catch { if (id === cameraReq) clearCamera('Camera unavailable.'); }
+}
+async function pollLogs() {
+  const box = $('logbox');
+  try {
+    const r = await apiFetch('/api/logs'); if (!r.ok) throw new Error('logs unavailable');
+    const d = await r.json(); if (!authed) return;
+    const text = d.game || (d.state === 'parked' ? 'No active Minecraft session.' : 'Waiting for Minecraft session logs.');
+    if (box.textContent === text) return;
+    box.textContent = text; box.scrollTop = box.scrollHeight;
+  } catch { box.textContent = 'Minecraft logs unavailable.'; }
+}
 
 function startApp() {
   if (started) return; started = true;
-  pollSession().then(pollStatus); pollScripts(); pollTelemetry(); pollLogs();
+  pollSession().then(pollStatus); pollScripts(); pollTelemetry(); pollLogs(); pollCamera();
   setInterval(() => authed && pollSession().then(pollStatus), 4000);
   setInterval(() => authed && pollTelemetry(), 3000);
   setInterval(() => authed && pollLogs(), 5000);
+  setInterval(() => authed && pollCamera(), 5000);
   setInterval(() => authed && pollScripts(), 10000);
 }
 fetch('/api/auth-check').then((r) => r.json()).then((d) => { configured = d.configured !== false; if (!configured) { $('gate-btn').textContent = 'Set password'; $('gate-pw').placeholder = 'New password (12+ characters)'; $('gate-pw').autocomplete = 'new-password'; } d.authed ? hideGate() : showGate(); }).catch(showGate);

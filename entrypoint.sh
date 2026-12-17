@@ -14,6 +14,12 @@ XMX="${MC_XMX:-1280M}" # own namespace — base image exports JAVA_XMX=1536M, wh
 LOGIN_TIMEOUT="${HMC_LOGIN_TIMEOUT:-600}"
 # 1.21.11 -> 26.3 bump (2026-09-19): Emberstead staging Pumpkin nightly = protocol 777 (MC 26.3).
 VER="fabric:26.3"
+JAVA_BIN=/opt/java/openjdk/bin/java
+case "$MC_GAME_VERSION" in
+  26.3) JAVA_BIN=/opt/java/java25/bin/java ;;
+  1.21.11) VER="fabric:1.21.11" ;;
+  *) printf 'Unsupported locked Fabric profile: %s\n' "$MC_GAME_VERSION" >&2; exit 2 ;;
+esac
 
 # Locate the HeadlessMC wrapper jar (base image drops it in /headlessmc).
 # Exact name first, then versioned glob. `tr -d '\r'` guards against CRLF line
@@ -24,9 +30,13 @@ if [ -z "$HMC_JAR" ]; then
   sleep infinity
 fi
 # Run the launcher via absolute jar path so it works from any CWD.
-hmc() { java -jar "$HMC_JAR" --command "$@"; }
+hmc() { "$JAVA_BIN" -jar "$HMC_JAR" --command "$@"; }
 
 mkdir -p "$HMC_HOME/HeadlessMC" "$HMC_HOME/logs" "$GDIR/mods" "$GDIR/minescript"
+MC_LAUNCH_READY="${MC_LAUNCH_READY:-/run/mcheadless/ready}"
+export MC_LAUNCH_READY
+mkdir -p "$(dirname "$MC_LAUNCH_READY")" || exit 1
+rm -f -- "$MC_LAUNCH_READY"
 cd "$HMC_HOME" || { echo "[entrypoint] FATAL: cannot cd to $HMC_HOME" >&2; sleep infinity; }
 
 log() { echo "[entrypoint] $*" | tee -a "$HMC_HOME/logs/entrypoint.log"; }
@@ -46,22 +56,25 @@ if [ ! -f "$CONF" ]; then
 # mc-headless (generated)
 hmc.assets.dummy=true
 hmc.always.lwjgl.flag=false
-hmc.auto.download.specifics=true
+hmc.auto.download.specifics=false
 hmc.jline.enabled=false
-hmc.java.versions=/opt/java/java17/bin/java;/opt/java/java8/bin/java;/opt/java/openjdk/bin/java
+hmc.java.versions=/opt/java/java25/bin/java;/opt/java/openjdk/bin/java
 hmc.gamedir=$GDIR
 EOF
   log "wrote config.properties"
 fi
 
-# --- ENFORCE: enable hmc auto-download of specifics on EVERY boot ---
-# The 2026-09-06 rate-limit crash-loop is no longer possible: launch is now a
-# foreground retry loop (no container restarts), so worst case is 1 GitHub req/min
-# vs the 60/hr limit. Auto-download is required so hmc-specifics resolves the
-# correct jar per game version (e.g. 1.21.11); cached jars are keyed per version.
-sed -i 's/^hmc.auto.download.specifics=.*/hmc.auto.download.specifics=true/' "$CONF" || true
-grep -q '^hmc.auto.download.specifics=' "$CONF" || echo 'hmc.auto.download.specifics=true' >> "$CONF"
-log "enforced hmc.auto.download.specifics=true"
+# HeadlessMC Specifics is pinned like the other jars; do not auto-download it.
+sed -i 's/^hmc.auto.download.specifics=.*/hmc.auto.download.specifics=false/' "$CONF" || exit 1
+grep -q '^hmc.auto.download.specifics=' "$CONF" || echo 'hmc.auto.download.specifics=false' >> "$CONF"
+# Preserve custom paths and make the selected runtime discoverable on existing volumes.
+if ! grep -q "^hmc.java.versions=.*$JAVA_BIN" "$CONF"; then
+  if grep -q '^hmc.java.versions=' "$CONF"; then
+    sed -i "s#^hmc.java.versions=#hmc.java.versions=$JAVA_BIN;#" "$CONF" || exit 1
+  else
+    printf 'hmc.java.versions=%s\n' "$JAVA_BIN" >> "$CONF"
+  fi
+fi
 
 # Same for the LWJGL stub flag: we render under Xvfb + Mesa now, so HeadlessMC must
 # NOT inject its -lwjgl stub (which breaks texture/splash uploads -> exit 255).
@@ -148,61 +161,31 @@ ensure_version() {
 # END ensure_version
 ensure_version "$VER"
 
-# --- Mods: runtime-resolved from Modrinth API for $MC_GAME_VERSION (default 26.3; no pinned CDN URLs) ---
-# History: mods were once pinned CDN URLs for an older game version (2026-09-06 change);
-# now the newest Fabric build matching $MC_GAME_VERSION is resolved per project instead.
-# MC_GAME_VERSION only filters mod downloads; it does not change the launched $VER.
-# modrinth_dl <slug> <label>: query Modrinth API, take files[0], skip if already present.
-# Uses python3 (jq NOT installed). Resolve/parse failure logs + continues (never aborts boot).
-modrinth_dl() {
-  local slug="${1:-}" label="${2:-}"
-  local json url filename
-  json="$(curl -fsSL "https://api.modrinth.com/v2/project/${slug}/version?game_versions=%5B%22${MC_GAME_VERSION}%22%5D&loaders=%5B%22fabric%22%5D&limit=1" 2>/dev/null || true)"
-  if [ -z "$json" ]; then
-    log "WARN: resolve failed for $label ($slug) — continuing"
-    return 0
+# The selected profile governs both the game and its locked Fabric jars.
+if ! python3 /app/mods/fetch.py --profile "$MC_GAME_VERSION" --directory "$GDIR/mods"; then
+  log "ERROR: the locked $MC_GAME_VERSION mod set could not be verified; not launching Minecraft"
+  exit 1
+fi
+
+# Seed only the exact known 1.21.11 NoRender schema; preserve an existing config.
+if [ "$MC_GAME_VERSION" = 1.21.11 ]; then
+  mkdir -p "$GDIR/config" || exit 1
+  nr="$GDIR/config/norender-config.properties"
+  if [ ! -e "$nr" ] && [ ! -L "$nr" ]; then
+    ( set -o noclobber; cat /app/mods/norender-1.21.11.properties > "$nr" ) || exit 1
   fi
-  url="$(printf '%s' "$json" | python3 -c 'import sys,json; f=json.load(sys.stdin)[0]["files"][0]; print(f["url"])' 2>/dev/null || true)"
-  filename="$(printf '%s' "$json" | python3 -c 'import sys,json; f=json.load(sys.stdin)[0]["files"][0]; print(f["filename"])' 2>/dev/null || true)"
-  if [ -z "$url" ] || [ -z "$filename" ]; then
-    log "WARN: parse failed for $label ($slug) — continuing"
-    return 0
-  fi
-  log "resolved $label -> $filename"
-  if [ -s "$GDIR/mods/$filename" ]; then
-    log "mod $filename already present — skip"
-    return 0
-  fi
-  log "downloading $filename"
-  if ! curl -fsSL -o "$GDIR/mods/$filename" "$url"; then
-    log "FAILED to download $filename"
-    rm -f "$GDIR/mods/$filename"
-  fi
-}
-modrinth_dl "P7dR8mSH" "fabric-api"
-modrinth_dl "KcpXWngB" "minescript" # 5.0b11 is beta — no version_type filter, take first result
-modrinth_dl "AANobbMI" "sodium"
-modrinth_dl "gvQqBUqZ" "lithium"
-modrinth_dl "uXXizFIs" "ferrite-core"
-modrinth_dl "fQEb0iXm" "krypton"
-modrinth_dl "hvFnDODi" "lazydfu"
-# Render-tick / RAM cutters for 1.21.11 (reduce llvmpipe render work when idle).
-modrinth_dl "NNAgCjsB" "entityculling" # EntityCulling
-modrinth_dl "cloth-config" "cloth-config" # Cloth Config (required dep of MoreCulling)
-modrinth_dl "51shyZVL" "moreculling"   # MoreCulling
-# entity-render killer for farm AFK; config file reviewed post-boot (unknown schema until first run generates it).
-modrinth_dl "norender%2B" "NoRender+"
-# Dropped mods (2026-09-06): c2me-fabric (c2me-opts-natives-math requires java >=25, we run 21);
-# modernfix/noisium/memoryleakfix/smoothboot/dashloader (no 1.21.11 fabric build on Modrinth).
-# hmc-specifics (msg/gui/click control) auto-download at launch via hmc.auto.download.specifics=true.
+fi
 
 # --- MineScript scripts: copy ALL user scripts baked into /app/scripts ---
 if [ -d /app/scripts ]; then
   for f in /app/scripts/*.py; do
     [ -f "$f" ] || continue
     name="$(basename "$f")"
-    cp -f "$f" "$GDIR/minescript/$name"
-    log "installed minescript script $name"
+    destination="$GDIR/minescript/$name"
+    if [ ! -e "$destination" ] && [ ! -L "$destination" ]; then
+      ( set -o noclobber; cat "$f" > "$destination" ) || exit 1
+      log "installed minescript script $name"
+    fi
   done
 fi
 
@@ -264,9 +247,9 @@ if [ "${Xvfb:-}" = ":0" ]; then
   log "Xvfb=:0 set — using -lwjgl fallback (no display)"
 elif command -v Xvfb >/dev/null 2>&1; then
   export DISPLAY=:99
-  # 800x600x16: fewer pixels + 16bpp = less llvmpipe fill work (CPU render thread).
+  # Keep the virtual display small and use a pixel format supported by the camera.
   rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
-  Xvfb "$DISPLAY" -screen 0 800x600x16 >"$HMC_HOME/logs/xvfb.log" 2>&1 &
+  Xvfb "$DISPLAY" -screen 0 800x600x24 -nolisten tcp >"$HMC_HOME/logs/xvfb.log" 2>&1 &
   log "Xvfb started on $DISPLAY (software GL via llvmpipe)"
 else
   USE_XVFB=0
@@ -299,12 +282,14 @@ attempt=0
 while true; do
   attempt=$((attempt+1))
   log "launch attempt $attempt $VER ..."
+  python3 -c 'import secrets; print(secrets.token_hex(16))' > "$MC_LAUNCH_READY" || exit 1
   # Feed hmc-cmd.log into the launcher's stdin. tail stays open forever; the pipeline's
   # exit status is java's (last command in the pipe), so crash detection is unchanged.
-  if tail -n0 -f "$HMC_HOME/hmc-cmd.log" 2>/dev/null | java -jar "$HMC_JAR" --command launch "$VER" $LWJGL_FLAG --jvm "-Xmx$XMX -XX:+UseG1GC -XX:MaxGCPauseMillis=50" -- $EXTRA_ARGS; then
+  if tail -n0 -f "$HMC_HOME/hmc-cmd.log" 2>/dev/null | "$JAVA_BIN" -jar "$HMC_JAR" --command launch "$VER" $LWJGL_FLAG --jvm "-Xmx$XMX -XX:+UseG1GC -XX:MaxGCPauseMillis=50" -- $EXTRA_ARGS; then
     log "game exited cleanly (code $?)"
   else
     log "launch failed (code $?) — retry in 60s, dashboard stays up"
   fi
+  rm -f -- "$MC_LAUNCH_READY"
   sleep 60
 done

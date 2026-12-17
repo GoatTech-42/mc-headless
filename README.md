@@ -15,7 +15,9 @@ This is a self-hosted project, not a hosted service. Each installation has **one
 
 The launched version is set by `VER` in `entrypoint.sh` (currently `fabric:26.3`). Just before launching, the entrypoint writes it to `$HMC_HOME/launch-version`, and the dashboard's `/api/health` and `/api/status` report that file. If the file is missing (dashboard run standalone, or game not yet launched) they report `unknown`. The file records what was requested at last boot, so it can be stale and is not proof the game is running. Check the game/launcher logs. Some Dockerfile text is still unverified about Java compatibility.
 
-`MC_GAME_VERSION` defaults to `26.3` and selects Modrinth downloads only. Setting it to `1.21.11` does **not** switch the launcher. The download check now looks for the directory of the version actually launched (`versions/fabric-26.3`). Treat version selection and matching Java/mod availability as unresolved compatibility work, not a supported version switch. The image uses an unpinned `latest` base. A successful image build or dashboard health response does not prove the game can launch.
+`MC_GAME_VERSION` selects both the Fabric launcher and a matching pinned mod profile. The default is `26.3`; use `MC_GAME_VERSION=1.21.11` for the other profile, with a separate game directory or data volume. The Docker build pins the HeadlessMC wrapper image and Java 25 runtime. The 26.3 profile selects Java 25; the 1.21.11 profile selects Java 21. Dashboard health is not evidence that a Minecraft JVM launched.
+
+On startup, the downloader uses the public artifact URL, byte length, and SHA-256 in [`mods/lock.json`](mods/lock.json). It verifies cached jars and stages missing ones before placing them in the mods folder. It does not overwrite existing jars or remove your custom mods. Move older builds of the pinned mods out of the folder or use a fresh volume first. You can fetch a profile without starting Minecraft: `python3 mods/fetch.py --profile 1.21.11 --directory /path/to/mods`.
 
 ## Install your own instance
 
@@ -74,7 +76,9 @@ Health returns a JSON object with `status`, `mc` and `port`. It proves only that
 - **Stop AFK:** removes that autorun and disconnects to stop the running job. Reconnect manually when ready. Movement Stop does not replace Stop AFK.
 - **Telemetry:** requires the `telemetry.py` script running in a world. Copying it into the image does not start it. `/api/telemetry` returns an explicit `status`: `live` (newest sample is 10 seconds old or less, with the readings), `stale` (older than that; no readings are returned) or `unavailable` with a `reason` (for example `not-joined`, `no-sample-since-join`, `invalid-sample`, `future-timestamp`, `previous-session`, `no-player-data`). Only samples logged after the latest join marker (lifecycle log lines, not chat) in `latest.log` count, and a stopped game process always reads as unavailable. Values the script could not read are `null`, not zero. `/api/scripts` reports `desired` (autorun configured) separately from `observed` (`running` only with a fresh `SCRIPTBEAT` heartbeat logged after the latest join, otherwise `unknown`); `active` now means observed running.
 
-MineScript scripts are copied from `/app/scripts` into `/data/.minecraft/minescript` on each boot. Image copies overwrite scripts with the same name. `afk` and `telemetry` are the only names accepted by `/api/script`. Starting either script schedules a rejoin; plan for the interruption.
+MineScript scripts are seeded from `/app/scripts` into `/data/.minecraft/minescript` only when missing. Installed edits stay in the game volume and take effect at the next script start. To prevent changes mid-run, stop the game process before saving an installed edit. New scripts are saved as inert drafts. `afk` and `telemetry` are the only names accepted by `/api/script`. Starting either script schedules a rejoin; plan for the interruption.
+
+The authenticated Camera shows the latest in-world screenshot and refreshes it once per minute while a world is active. It keeps no history. The Logs view shows at most 20 Minecraft lines from the current launch; it does not delete on-disk logs.
 
 ## Configuration and persistent data
 
@@ -83,7 +87,7 @@ MineScript scripts are copied from `/app/scripts` into `/data/.minecraft/minescr
 | `MC_XMX` | `1280M` | Game JVM heap. `JAVA_XMX` is not the entrypoint's heap setting. |
 | `HMC_LOGIN_TIMEOUT` | `600` | Seconds to wait for device login before continuing. |
 | `HMC_SKIP_LOGIN` | `0` | `1` skips login, but does not supply an account. |
-| `MC_GAME_VERSION` | `26.3` | Mod download filter only; see the version caveat. |
+| `MC_GAME_VERSION` | `26.3` | Fabric game and mod profile: `26.3` or `1.21.11`. |
 | `HMC_HOME` | `/data` | Launcher home, target and command file. |
 | `MC_GDIR` | `/data/.minecraft` | Game directory and scripts. |
 | `MC_LOGS` | `/data/logs` | Dashboard's log-reading directory. Entrypoint logs remain under `HMC_HOME/logs`. |
@@ -105,7 +109,7 @@ The browser manages its own `mch_session` cookie after login. For local tooling,
 
 ```sh
 curl -fsS -b ./private-cookies.txt \
-  'http://localhost:4202/api/logs?lines=50'
+  'http://localhost:4202/api/logs'
 curl -fsS -b ./private-cookies.txt \
   http://localhost:4202/api/telemetry
 ```
@@ -130,7 +134,7 @@ Do not enable or trigger it on someone else's account or on a server that forbid
 | Changed env password has no effect | A valid existing hash wins. `DASHBOARD_PASSWORD` seeds a fresh hash, it does not replace one. |
 | Wrong password / 429 | Check the intended instance and password. Wait for the stated lockout instead of repeatedly retrying. |
 | Dashboard loads but game does not | Read `entrypoint.log`, `download.log`, `login.log` and game `latest.log`. Check actual launcher version, Java requirement and mod compatibility. Health is not a game test. |
-| Missing mods or Modrinth warning | Downloads are best-effort and log warnings without stopping boot. Confirm compatible Fabric builds exist for the selected mod filter. |
+| Missing or mismatched mod jar | The downloader stops before Minecraft launches. Check upstream availability and move out conflicting older jars; do not bypass checksum failures. |
 | High CPU or loud fans | Check `docker stats`. Keep the two-CPU cap, inspect software rendering/disconnect screens and stop your own container when unused. |
 | Container killed / game repeats every minute | Check Docker's OOM state and launcher logs. Heap size is not total memory. The launcher retries every 60 seconds after game exit. |
 | Telemetry blank or old | A world and working MineScript telemetry job are required. The endpoint reports `stale` or `unavailable` with a reason instead of showing old readings. |

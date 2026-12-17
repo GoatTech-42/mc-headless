@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "profiles": {
+    "1.21.11": {
+      "loader": "fabric",
+      "mods": [
+        {
+          "id": "cloth-config",
+          "version": "21.11.169",
+          "category": "library",
+          "file": "cloth-config-21.11.169-fabric.jar",
+          "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/H5PKdRcX/cloth-config-21.11.169-fabric.jar",
+          "size": 1149266,
+          "sha256": "a0a8ecbce599f6f478fb460ab3cd7836a44e2860d75070a5e141117020a690e5"
+        },
+        {
+          "id": "entityculling",
+          "version": "1.12.3",
+          "category": "optimization",
+          "file": "entityculling-fabric-1.12.3-mc1.21.11.jar",
+          "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/TEVSrwME/entityculling-fabric-1.12.3-mc1.21.11.jar",
+          "size": 1546562,
+          "sha256": "4eabf489a07dfda1cb932c755cf9db4e6a6c71b030e2ebc33e4ba359fe96bdb3"
+        },
+        {
+          "id": "exploitpreventer",
+          "version": "1.2.0",
+          "category": "protection",
+          "file": "ExploitPreventer-1.2.0+1.21.11.jar",
+          "url": "https://cdn.modrinth.com/data/VdINCTcD/versions/HahSHifq/ExploitPreventer-1.2.0%2B1.21.11.jar",
+          "size": 134081,
+          "sha256": "f7bdcd80b9933cbc0c4220fbe17deaac981c813cd08485105f6e11d200289d24"
+        },
+        {
+          "id": "fabric-api",
+          "version": "0.141.7+1.21.11",
+          "category": "library",
+          "file": "fabric-api-0.141.7+1.21.11.jar",
+          "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/aBAd8A8F/fabric-api-0.141.7%2B1.21.11.jar",
+          "size": 2426111,
+          "sha256": "63bcf20cf433fd6eade427be0303827b0b84c2bc48669a40037276c5e339c6be"
+        },
+        {
+          "id": "fabrishot",
+          "version": "1.16.4",
+          "category": "tool",
+          "file": "fabrishot-1.16.4.jar",
+          "url": "https://cdn.modrinth.com/data/3qsfQtE9/versions/GLPR7u6l/fabrishot-1.16.4.jar",
+          "size": 49098,
+          "sha256": "e14cf73c68555ed46f331bc42fabcb172bfeb4fb5916ceabb5d5005738ac77bd"
+        },
+        {
+          "id": "ferritecore",
+          "version": "8.2.0",
+          "category": "optimization",
+          "file": "ferritecore-8.2.0-fabric.jar",
+          "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/Ii0gP3D8/ferritecore-8.2.0-fabric.jar",
+          "size": 80138,
+          "sha256": "f76bd760cbf48280cc7c43180f5089a46235fa24d934a8acf3da04a664c2c715"
+        },
+        {
+          "id": "headlessmc",
+          "version": "3.0.1",
+          "category": "tool",
+          "file": "hmc-specifics-1.21.11-3.0.1-fabric-release.jar",
+          "url": "https://github.com/headlesshq/hmc-specifics/releases/download/3.0.1/hmc-specifics-1.21.11-3.0.1-fabric-release.jar",
+          "size": 3434179,
+          "sha256": "91f04a9dd247be13d3826592012842fcdfd86d44a30d05f07df8d7aa8f680d4a"
+        },
+        {
+          "id": "immediatelyfast",
+          "version": "1.14.4+1.21.11",
+          "category": "optimization",
+          "file": "ImmediatelyFast-Fabric-1.14.4+1.21.11.jar",
+          "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/H6kGSQ5g/ImmediatelyFast-Fabric-1.14.4%2B1.21.11.jar",
+          "size": 310833,
+          "sha256": "d483867441c6a865924ca8f299275fb76fc756ce6048ce51773f57ed5d2aaf76"
+        },
+        {
+          "id": "krypton",
+          "version": "0.2.10",
+          "category": "optimization",
+          "file": "krypton-0.2.10.jar",
+          "url": "https://cdn.modrinth.com/data/fQEb0iXm/versions/O9LmWYR7/krypton-0.2.10.jar",
+          "size": 270195,
+          "sha256": "94291d5690a0ced7fe7da7f380fdbdcbe03cdac8ad4227a037866ba7455eff8b"
+        },
+        {
+          "id": "lithium",
+          "version": "0.21.4+mc1.21.11",
+          "category": "optimization",
+          "file": "lithium-fabric-0.21.4+mc1.21.11.jar",
+          "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Ow7wA0kG/lithium-fabric-0.21.4%2Bmc1.21.11.jar",
+          "size": 900462,
+          "sha256": "5135c41da5b43cbdcb29424bde65195143ac4084e23834c8eac065942201c78b"
+        },
+        {
+          "id": "minescript",
+          "version": "5.1",
+          "category": "tool",
+          "file": "minescript-fabric-1.21.11-5.1.jar",
+          "url": "https://cdn.modrinth.com/data/KcpXWngB/versions/vUsiv33x/minescript-fabric-1.21.11-5.1.jar",
+          "size": 1576300,
+          "sha256": "1bdd310a673a8839c1b1f62b6da5c49689b1f04660d862698fce595c77ed1e44"
+        },
+        {
+          "id": "norender",
+          "version": "1.0.2,1.21.11",
+          "category": "optimization",
+          "file": "Norender-1.0.2,1.21.11.jar",
+          "url": "https://cdn.modrinth.com/data/AUIaOztI/versions/EtNW6bc2/Norender-1.0.2%2C1.21.11.jar",
+          "size": 331287,
+          "sha256": "f9a93153fb2b7cc530a4cf5adf8a55cbee067bb18e0b24193d556c63f0d3db2c"
+        },
+        {
+          "id": "sodium",
+          "version": "0.8.15+mc1.21.11",
+          "category": "optimization",
+          "file": "sodium-fabric-0.8.15+mc1.21.11.jar",
+          "url": "https://cdn.modrinth.com/data/AANobbMI/versions/YDluZZCl/sodium-fabric-0.8.15%2Bmc1.21.11.jar",
+          "size": 1915377,
+          "sha256": "ebacdddfc49336bfceea2ce09b8993a4d35708b0d3a1acd409d2fc2d44070026"
+        }
+      ]
+    },
+    "26.3": {
+      "loader": "fabric",
+      "mods": [
+        {
+          "id": "cloth-config",
+          "version": "26.3.172",
+          "category": "library",
+          "file": "cloth-config-fabric-26.3.172.jar",
+          "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/vlfDgGDj/cloth-config-fabric-26.3.172.jar",
+          "size": 1135848,
+          "sha256": "2e992b7e2311c4c652b64798924f24e021b4207314bc80e3e7a6ee99a0143529"
+        },
+        {
+          "id": "entityculling",
+          "version": "1.12.3",
+          "category": "optimization",
+          "file": "entityculling-fabric-1.12.3-mc26.3.jar",
+          "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/GhNW7PQ9/entityculling-fabric-1.12.3-mc26.3.jar",
+          "size": 1525400,
+          "sha256": "dc282418f8204027b2b5e9ff803b392e45e8739c864c2928260708c731c5808f"
+        },
+        {
+          "id": "exploitpreventer",
+          "version": "1.2.2",
+          "category": "protection",
+          "file": "ExploitPreventer-1.2.2+26.3.jar",
+          "url": "https://cdn.modrinth.com/data/VdINCTcD/versions/5hCnNaMo/ExploitPreventer-1.2.2%2B26.3.jar",
+          "size": 133612,
+          "sha256": "bcb75df37266ff0755f125eb1ac2ff35c86c8bb9c6f1754aaeda814aa55f6383"
+        },
+        {
+          "id": "fabric-api",
+          "version": "0.169.4+26.3",
+          "category": "library",
+          "file": "fabric-api-0.169.4+26.3.jar",
+          "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/wlxCP3za/fabric-api-0.169.4%2B26.3.jar",
+          "size": 1831392,
+          "sha256": "543fe0bcae4c7a43d49e711460523e3c4f6253a7c668a9f9b09288e90053d475"
+        },
+        {
+          "id": "ferritecore",
+          "version": "9.0.0",
+          "category": "optimization",
+          "file": "ferritecore-9.0.0-fabric.jar",
+          "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+          "size": 72677,
+          "sha256": "213966c72ed967acc7392beb28a866fba301ff56b9976c2e7801c2db7de6bf22"
+        },
+        {
+          "id": "headlessmc",
+          "version": "3.0.1",
+          "category": "tool",
+          "file": "hmc-specifics-26.3-fabric-3.0.1.jar",
+          "url": "https://github.com/headlesshq/hmc-specifics/releases/download/26.3-3.0.1/hmc-specifics-26.3-fabric-3.0.1.jar",
+          "size": 3636338,
+          "sha256": "602ac8accb5125c77afbae4d2dcca115649325f0733943e0e4a9798e7cd75bdc"
+        },
+        {
+          "id": "krypton",
+          "version": "0.3.2",
+          "category": "optimization",
+          "file": "krypton-0.3.2.jar",
+          "url": "https://cdn.modrinth.com/data/fQEb0iXm/versions/UugdIYJw/krypton-0.3.2.jar",
+          "size": 268849,
+          "sha256": "0b4a648b9c2f048247f849712aff58b2bac5b27b60c0072bb6bf493ad8b79fef"
+        },
+        {
+          "id": "lithium",
+          "version": "0.26.6+mc26.3",
+          "category": "optimization",
+          "file": "lithium-fabric-0.26.6+mc26.3.jar",
+          "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/W9og9eYF/lithium-fabric-0.26.6%2Bmc26.3.jar",
+          "size": 924614,
+          "sha256": "1105ac94bed633f32e5d79de00139dd2425dca322ba6da74550aceaa889695af"
+        },
+        {
+          "id": "minescript",
+          "version": "5.1",
+          "category": "tool",
+          "file": "minescript-fabric-26.3-5.1.jar",
+          "url": "https://cdn.modrinth.com/data/KcpXWngB/versions/LkRvxexy/minescript-fabric-26.3-5.1.jar",
+          "size": 1575258,
+          "sha256": "3aa001862ad31513659c9e0a06384d58ea8ea22876580aeeb5cec2fe9b5effcc"
+        },
+        {
+          "id": "moreculling",
+          "version": "1.9.2",
+          "category": "optimization",
+          "file": "moreculling-fabric-26.3-1.9.2.jar",
+          "url": "https://cdn.modrinth.com/data/51shyZVL/versions/loquqFkT/moreculling-fabric-26.3-1.9.2.jar",
+          "size": 297119,
+          "sha256": "6e5cd977c5c588e26535bc03d898c5d2ebd3c204c8b45e2677ffd40b98d8eb3b"
+        },
+        {
+          "id": "norender",
+          "version": "1.0.8,26.3",
+          "category": "optimization",
+          "file": "NoRender-1.0.8,26.3.jar",
+          "url": "https://cdn.modrinth.com/data/AUIaOztI/versions/BoBQ20sN/NoRender-1.0.8%2C26.3.jar",
+          "size": 356341,
+          "sha256": "7252ec0fe7b65d84634b1da9fef4d45275ba45688c43230e445f5b0b75d3b919"
+        },
+        {
+          "id": "sodium",
+          "version": "0.9.4+mc26.3",
+          "category": "optimization",
+          "file": "sodium-fabric-0.9.4+mc26.3.jar",
+          "url": "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar",
+          "size": 1918734,
+          "sha256": "eaabe835d00c45d27fecdaeb41f4a1d8b2152882619f8732b0f4a8c79667462f"
+        }
+      ]
+    }
+  }
+}

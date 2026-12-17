@@ -1,9 +1,10 @@
 # mc-headless — headless Minecraft (Fabric; launched version is set by VER in entrypoint.sh) + MineScript 3.2 + dashboard sidecar
 #
-# Base image already ships Java 8/17/21 and the `hmc` CLI (wrapper jar lives in /headlessmc).
-# The Dockerfile itself installs no Java; entrypoint.sh points HeadlessMC at the base image's
-# Java 17/8/openjdk paths (hmc.java.versions). Whether a given game version runs on them is not verified here.
-FROM 3arthqu4ke/headlessmc:latest
+# Pin the supported wrapper-based base image. The floating upstream build changed layout.
+# Use Java 21 for 1.21.11; the Java 25 JRE is copied from the official Temurin image for 26.3.
+FROM eclipse-temurin:25-jre-noble@sha256:4d4dcd22a86e89648ddee73ca484ae307df38d26c33a7475fe0b0458d2da2c0e AS java25
+FROM 3arthqu4ke/headlessmc:2.10.0@sha256:4886bc1bc2247dab7161eb6da8cbd74b7144a4cfd207fab574f1a561f674a09b
+COPY --from=java25 /opt/java/openjdk /opt/java/java25
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8
@@ -39,9 +40,10 @@ ENV HMC_HOME=/data \
 
 RUN mkdir -p /data/logs /app/data /app/scripts
 
-COPY package.json server.js /app/
+COPY package.json server.js camera-capture.py /app/
 COPY public/ /app/public/
 COPY scripts/ /app/scripts/
+COPY mods/ /app/mods/
 RUN cd /app && npm install --production
 
 COPY entrypoint.sh /entrypoint.sh
