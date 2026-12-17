@@ -9,7 +9,7 @@ This is a self-hosted project, not a hosted service. Each installation has **one
 - Use a Linux Docker host with Git and internet access for the image, game and mod downloads.
 - Game login needs your own Microsoft account with access to Minecraft Java Edition. Dashboard-only testing does not need a game login.
 - Test on a server you control or one that permits these scripts. Delays and randomized movement do not make automation ban-safe. Read the server's rules before joining.
-- Start with local-only access. The dashboard exposes status, logs in status responses and pending Microsoft login codes without authentication. Do not port-forward an unconfigured instance.
+- Start with local-only access. The dashboard exposes basic process and sign-in status without authentication. Do not port-forward an unconfigured instance.
 
 ### Version caveat
 
@@ -48,9 +48,11 @@ Then open `http://localhost:4202` on your computer. Replace the SSH user/host wi
 ### Two separate logins
 
 1. **Dashboard password:** controls this installation. It is stored as a scrypt hash in `/app/data/dashboard-password.hash`.
-2. **Microsoft device login:** authorizes the game account. First boot runs HeadlessMC login and waits up to 600 seconds. Follow the device-login link shown in the dashboard and confirm the intended Microsoft account there. Do not send your Microsoft password to this app.
+2. **Microsoft device login:** authorizes the game account. Sign in to the dashboard first, then choose Sign in with Microsoft. Follow the link and enter the one-time code on Microsoft's site. The game waits at the menu after sign-in; choose Join explicitly when you want to connect. Do not send your Microsoft password to this app.
 
-`GET /api/login-code` returns 404 when no code is pending or login is already complete. If login times out, inspect `/data/logs/login.log` locally and restart your own container to retry. Do not post codes or account logs publicly.
+While disconnected, use Add account and Switch to change Minecraft profiles. Adding a second profile does not switch accounts automatically. Choose another profile before removing the active one, unless it is the only one saved. If Microsoft revokes an account's refresh token, switch to that profile and use Sign in again. A network failure is retried when parked and does not remove the account. Changing or refreshing the active account may restart the parked client, without joining a server.
+
+The authenticated `/api/login-code` returns 404 when no code is pending. If login expires, request a new code from the dashboard. Do not share device codes. Profiles and a 2.10 launcher-compatible selection are stored on the launcher volume under `HMC_HOME`; protect that volume and any backups like a password. On first start with an existing supported store, the dashboard migrates saved sessions and preserves the previously active Minecraft profile. This requires the legacy HeadlessMC 2.10.0 wrapper image.
 
 ## Check the installation
 
@@ -85,8 +87,7 @@ The authenticated Camera shows the latest in-world screenshot and refreshes it o
 | Setting | Default | What it changes |
 | --- | --- | --- |
 | `MC_XMX` | `1280M` | Game JVM heap. `JAVA_XMX` is not the entrypoint's heap setting. |
-| `HMC_LOGIN_TIMEOUT` | `600` | Seconds to wait for device login before continuing. |
-| `HMC_SKIP_LOGIN` | `0` | `1` skips login, but does not supply an account. |
+| `HMC_SKIP_LOGIN` | `0` | `1` bypasses the wait for a saved profile, but does not supply an account. |
 | `MC_GAME_VERSION` | `26.3` | Fabric game and mod profile: `26.3` or `1.21.11`. |
 | `HMC_HOME` | `/data` | Launcher home, target and command file. |
 | `MC_GDIR` | `/data/.minecraft` | Game directory and scripts. |
@@ -116,7 +117,7 @@ curl -fsS -b ./private-cookies.txt \
 
 Protected routes return 401 without a valid cookie. Sessions last 30 days; logout removes the current session. Five failed logins from one IP lock it out for 15 minutes; the guard persists across restarts. `429` responses include `retry_after_sec`.
 
-`GET /api/health`, `/api/status`, `/api/login-code` and `/api/auth-check` do not require a cookie. Login, logout and first-run setup are also reachable before login. Setup is disabled once a hash exists and cannot overwrite it.
+`GET /api/health`, `/api/status` and `/api/auth-check` do not require a cookie. Login, logout and first-run setup are also reachable before login. Setup is disabled once a hash exists and cannot overwrite it.
 
 ## Optional key-revival integration
 
@@ -133,7 +134,7 @@ Do not enable or trigger it on someone else's account or on a server that forbid
 | New password saved but login still fails on an older image | The old setup endpoint did not update the in-memory hash. Upgrade to this version; first-run setup now works without a restart. |
 | Changed env password has no effect | A valid existing hash wins. `DASHBOARD_PASSWORD` seeds a fresh hash, it does not replace one. |
 | Wrong password / 429 | Check the intended instance and password. Wait for the stated lockout instead of repeatedly retrying. |
-| Dashboard loads but game does not | Read `entrypoint.log`, `download.log`, `login.log` and game `latest.log`. Check actual launcher version, Java requirement and mod compatibility. Health is not a game test. |
+| Dashboard loads but game does not | Read `entrypoint.log`, `download.log`, `dashboard.log` and game `latest.log`. Check actual launcher version, Java requirement and mod compatibility. Health is not a game test. |
 | Missing or mismatched mod jar | The downloader stops before Minecraft launches. Check upstream availability and move out conflicting older jars; do not bypass checksum failures. |
 | High CPU or loud fans | Check `docker stats`. Keep the two-CPU cap, inspect software rendering/disconnect screens and stop your own container when unused. |
 | Container killed / game repeats every minute | Check Docker's OOM state and launcher logs. Heap size is not total memory. The launcher retries every 60 seconds after game exit. |

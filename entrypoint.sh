@@ -11,7 +11,6 @@ set -u
 HMC_HOME="${HMC_HOME:-/data}"
 GDIR="${MC_GDIR:-/data/.minecraft}"
 XMX="${MC_XMX:-1280M}" # own namespace — base image exports JAVA_XMX=1536M, which would override this default
-LOGIN_TIMEOUT="${HMC_LOGIN_TIMEOUT:-600}"
 # 1.21.11 -> 26.3 bump (2026-09-19): Emberstead staging Pumpkin nightly = protocol 777 (MC 26.3).
 VER="fabric:26.3"
 JAVA_BIN=/opt/java/openjdk/bin/java
@@ -38,6 +37,7 @@ export MC_LAUNCH_READY
 mkdir -p "$(dirname "$MC_LAUNCH_READY")" || exit 1
 rm -f -- "$MC_LAUNCH_READY"
 cd "$HMC_HOME" || { echo "[entrypoint] FATAL: cannot cd to $HMC_HOME" >&2; sleep infinity; }
+export HMC_HOME="$(pwd -P)"
 
 log() { echo "[entrypoint] $*" | tee -a "$HMC_HOME/logs/entrypoint.log"; }
 
@@ -81,6 +81,14 @@ fi
 sed -i 's/^hmc.always.lwjgl.flag=.*/hmc.always.lwjgl.flag=false/' "$CONF" || true
 grep -q '^hmc.always.lwjgl.flag=' "$CONF" || echo 'hmc.always.lwjgl.flag=false' >> "$CONF"
 log "enforced hmc.always.lwjgl.flag=false"
+# The dashboard is the only writer of the account store. Verify the wrapper keys,
+# rather than relying on a child-client flag to stop wrapper refresh on launch.
+for key in hmc.account.refresh.on.launch hmc.account.refresh.on.game.launch hmc.store.accounts; do
+  pattern="${key//./\\.}"
+  sed -i "s/^${pattern}=.*/${key}=false/" "$CONF" || exit 1
+  grep -q "^${pattern}=" "$CONF" || printf '%s=false\n' "$key" >> "$CONF"
+done
+
 
 # --- Pre-seed options.txt (lean rendering; unknown keys are ignored by MC) ---
 # CPU rationale: llvmpipe software rendering burns 150%+ CPU even idle. Cap the
@@ -186,49 +194,14 @@ if [ -d /app/scripts ]; then
   done
 fi
 
-# --- Microsoft device-code login (surfaced via /data/logs/login.log) ---
-# No credentials baked. `hmc login` prints a device code + URL and polls until the user
-# approves it in a browser. The dashboard (later step) tails login.log to surface the code.
-LOGIN_LOG="$HMC_HOME/logs/login.log"
-# Stale-marker cleanup: drop the marker if login.log is empty or lacks success
-# evidence, so a half-finished login is redone on restart.
-if [ -f "$HMC_HOME/logs/.login-done" ]; then
-  if [ ! -s "$LOGIN_LOG" ] || ! grep -qiE 'signed in|logged in|success|authenticated' "$LOGIN_LOG"; then
-    rm -f "$HMC_HOME/logs/.login-done"
-  fi
-fi
-
-if [ "${HMC_SKIP_LOGIN:-0}" = "1" ]; then
-  log "login skipped (HMC_SKIP_LOGIN=1)"
-elif [ -f "$HMC_HOME/logs/.login-done" ]; then
-  log "login already completed (marker present)"
-else
-  log "starting device-code login — code will appear in /data/logs/login.log"
-  hmc login >"$LOGIN_LOG" 2>&1 &
-  LOGIN_PID=$!
-  waited=0
-  while kill -0 "$LOGIN_PID" 2>/dev/null && [ "$waited" -lt "$LOGIN_TIMEOUT" ]; do
-    sleep 2; waited=$((waited+2))
-  done
-  if kill -0 "$LOGIN_PID" 2>/dev/null; then
-    log "login still pending after ${LOGIN_TIMEOUT}s — launching anyway (may fail without account)"
-  else
-    wait "$LOGIN_PID" && touch "$HMC_HOME/logs/.login-done" && log "login completed"
-  fi
-fi
-log "login process ended"
-
-# --- Server auto-join target (host:port, written by dashboard) ---
-# NOTE: if HeadlessMC rejects unknown game args, the launch below will fail —
-# the --server/--port flags surface as unrecognized-argument errors in the logs.
-MC_HOST=""
-MC_PORT=""
-TARGET="$HMC_HOME/server.target"
-if [ -f "$TARGET" ] && [ -s "$TARGET" ]; then
-  line="$(head -n1 "$TARGET" | tr -d '\r')"
-  MC_HOST="${line%%:*}"
-  MC_PORT="${line##*:}"
-fi
+# --- Microsoft accounts ---
+# The authenticated dashboard handles device sign-in and owns writes to the account
+# store. The game only consumes its selected profile. Never auto-join after refresh,
+# a switch, a crash or a container restart; only dashboard commands can join.
+for property in hmc.account.refresh.on.launch hmc.account.refresh.on.game.launch hmc.account.refresh.enabled; do
+  sed -i "/^${property//./\\.}=/d" "$CONF"
+  printf '%s=false\n' "$property" >> "$CONF"
+done
 
 # --- Launch (Xvfb software GL, lean heap) ---
 # Resilient foreground retry loop (NO exec): if the game crashes, we sleep and retry
@@ -260,13 +233,7 @@ else
   GL_MODE="lwjgl-stub"
 fi
 
-EXTRA_ARGS=""
-if [ -n "$MC_HOST" ] && [ -n "$MC_PORT" ]; then
-  EXTRA_ARGS="--server $MC_HOST --port $MC_PORT"
-  log "launching $VER ($GL_MODE, -Xmx$XMX) -> $MC_HOST:$MC_PORT"
-else
-  log "launching $VER ($GL_MODE, -Xmx$XMX) [main menu]"
-fi
+log "launching $VER ($GL_MODE, -Xmx$XMX) [main menu]"
 
 # hmc-cmd.log: dashboard appends live console commands here; the launch below tails it
 # into the game's stdin (HMC launcher reads commands from stdin).
@@ -276,17 +243,41 @@ touch "$HMC_HOME/hmc-cmd.log"
 printf '%s\n' "$VER" > "$HMC_HOME/launch-version"
 
 attempt=0
+ACCOUNT_STORE="$HMC_HOME/HeadlessMC/auth/.accounts.json"
+LAUNCH_STAMP="$HMC_HOME/.game-launch-session"
+rm -f "$LAUNCH_STAMP"
 while true; do
+  inode="$(stat -Lc '%i' -- "$ACCOUNT_STORE" 2>/dev/null || true)"
+  if [ "${HMC_SKIP_LOGIN:-0}" != 1 ] && { [ -z "$inode" ] || [ ! -L "$ACCOUNT_STORE" ] ||
+       [ "$(readlink "$ACCOUNT_STORE")" = "$HMC_HOME/.mch-accounts/empty.json" ]; }; then
+    sleep 3
+    continue
+  fi
   attempt=$((attempt+1))
   log "launch attempt $attempt $VER ..."
   python3 -c 'import secrets; print(secrets.token_hex(16))' > "$MC_LAUNCH_READY" || exit 1
-  # Feed hmc-cmd.log into the launcher's stdin. tail stays open forever; the pipeline's
-  # exit status is java's (last command in the pipe), so crash detection is unchanged.
-  if tail -n0 -f "$HMC_HOME/hmc-cmd.log" 2>/dev/null | "$JAVA_BIN" -jar "$HMC_JAR" --command launch "$VER" $LWJGL_FLAG --jvm "-Xmx$XMX -XX:+UseG1GC -XX:MaxGCPauseMillis=50" -- $EXTRA_ARGS; then
-    log "game exited cleanly (code $?)"
+  # Inode changes atomically with a new account/session. The dashboard will not
+  # send connect until the launcher is on its selected inode and game logs exist.
+  started="$(date +%s%3N)"
+  fifo="$(mktemp -d)/stdin"
+  mkfifo "$fifo"
+  tail -n0 -f "$HMC_HOME/hmc-cmd.log" >"$fifo" 2>/dev/null & tailpid=$!
+  "$JAVA_BIN" -Dhmc.account.refresh.on.launch=false -Dhmc.account.refresh.on.game.launch=false -Dhmc.store.accounts=false -Dhmc.filehandler.enabled=false -jar "$HMC_JAR" --command launch "$VER" $LWJGL_FLAG \
+    --jvm "-Xmx$XMX -XX:+UseG1GC -XX:MaxGCPauseMillis=50 -Dhmc.account.refresh.enabled=false" \
+    <"$fifo" & gamepid=$!
+  printf '%s %s %s\n' "$gamepid" "${inode:-0}" "$started" > "$LAUNCH_STAMP.tmp"
+  mv -f "$LAUNCH_STAMP.tmp" "$LAUNCH_STAMP"
+  if wait "$gamepid"; then
+    log "game exited cleanly"
+    delay=3
   else
     log "launch failed (code $?) — retry in 60s, dashboard stays up"
+    delay=60
   fi
   rm -f -- "$MC_LAUNCH_READY"
-  sleep 60
+  rm -f "$LAUNCH_STAMP" "$fifo"
+  kill "$tailpid" 2>/dev/null || true
+  wait "$tailpid" 2>/dev/null || true
+  rmdir "$(dirname "$fifo")"
+  sleep "$delay"
 done

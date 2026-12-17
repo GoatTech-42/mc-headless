@@ -1,9 +1,21 @@
 # mc-headless — headless Minecraft (Fabric; launched version is set by VER in entrypoint.sh) + MineScript 3.2 + dashboard sidecar
 #
-# Pin the supported wrapper-based base image. The floating upstream build changed layout.
-# Use Java 21 for 1.21.11; the Java 25 JRE is copied from the official Temurin image for 26.3.
+ARG HMC_BASE=3arthqu4ke/headlessmc:2.10.0@sha256:4886bc1bc2247dab7161eb6da8cbd74b7144a4cfd207fab574f1a561f674a09b
+FROM ${HMC_BASE} AS wrapper
 FROM eclipse-temurin:25-jre-noble@sha256:4d4dcd22a86e89648ddee73ca484ae307df38d26c33a7475fe0b0458d2da2c0e AS java25
-FROM 3arthqu4ke/headlessmc:2.10.0@sha256:4886bc1bc2247dab7161eb6da8cbd74b7144a4cfd207fab574f1a561f674a09b
+
+# Compile against the exact auth library embedded in the selected launcher. The
+# final image only needs its JRE, not a compiler or a second Java installation.
+FROM eclipse-temurin:21-jdk-noble@sha256:a14f6874e06bff96fbb3eba067a30fdb3581cf6ec59e1666b0e32b8635242138 AS microsoft-auth-build
+COPY --from=wrapper /headlessmc/headlessmc-launcher-wrapper*.jar /build/wrapper/
+COPY auth/MicrosoftSession.java /build/
+WORKDIR /build
+RUN set -eu; set -- wrapper/headlessmc-launcher-wrapper*.jar; \
+    jar xf "$1" META-INF/MANIFEST.MF headlessmc/headlessmc-launcher.jar; \
+    grep -q '^Implementation-Version: 2\.10\.0[[:space:]]*$' META-INF/MANIFEST.MF; \
+    mkdir -p classes; javac --release 21 -cp headlessmc/headlessmc-launcher.jar -d classes MicrosoftSession.java
+
+FROM wrapper
 COPY --from=java25 /opt/java/openjdk /opt/java/java25
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -40,7 +52,9 @@ ENV HMC_HOME=/data \
 
 RUN mkdir -p /data/logs /app/data /app/scripts
 
-COPY package.json server.js camera-capture.py /app/
+COPY package.json server.js accounts.js camera-capture.py /app/
+COPY --from=microsoft-auth-build /build/headlessmc/headlessmc-launcher.jar /app/auth/headlessmc-launcher.jar
+COPY --from=microsoft-auth-build /build/classes/ /app/auth/classes/
 COPY public/ /app/public/
 COPY scripts/ /app/scripts/
 COPY mods/ /app/mods/

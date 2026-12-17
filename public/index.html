@@ -64,7 +64,11 @@ input:focus{border-color:rgba(138,180,255,.6)}
 .recent{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .recent button{background:none;border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:13px;color:var(--mute);cursor:pointer;font-family:var(--mono)}
 .recent button:hover{color:var(--ink);border-color:rgba(255,255,255,.25)}
-.session{border-color:rgba(245,184,75,.35)}
+.session.warn{border-color:rgba(245,184,75,.35)}
+#account-select{min-height:42px;max-width:100%;font:inherit;border:1px solid var(--line);border-radius:12px;background:#181b20;color:var(--ink);padding:9px 12px}
+.account-picker{margin-top:12px}
+.account-picker[hidden]{display:none}
+@media(max-width:560px){.account-picker .field{flex-basis:100%}}
 .session.bad{border-color:rgba(255,107,107,.4)}
 .code{font:600 34px/1 var(--mono);letter-spacing:.14em;margin:14px 0 8px}
 .steps{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
@@ -157,7 +161,7 @@ pre.logs{font:12px/1.5 var(--mono);background:rgba(0,0,0,.35);border-radius:12px
 
   <div class="pane cur" id="pane-home">
     <div class="card glass session wide" id="session-card" style="margin-bottom:16px" hidden>
-      <h2 id="session-h">Session</h2>
+      <h2 id="session-h">Microsoft accounts</h2>
       <p class="sub" id="session-p"></p>
       <div id="code-box" hidden>
         <div class="code" id="login-code">--------</div>
@@ -165,8 +169,14 @@ pre.logs{font:12px/1.5 var(--mono);background:rgba(0,0,0,.35);border-radius:12px
       </div>
       <div class="steps">
         <button class="btn primary" id="relogin-btn">Sign in again</button>
+        <button class="btn" id="account-add" hidden>Add account</button>
         <button class="btn" id="copy-btn" hidden>Copy code</button>
         <button class="btn" id="relogin-cancel" hidden>Cancel</button>
+      </div>
+      <div class="row account-picker" id="account-picker" hidden>
+        <div class="field grow"><label for="account-select">Saved profiles</label><select id="account-select"></select></div>
+        <button class="btn" id="account-switch">Switch</button>
+        <button class="btn danger" id="account-remove">Remove</button>
       </div>
     </div>
 
@@ -176,7 +186,7 @@ pre.logs{font:12px/1.5 var(--mono);background:rgba(0,0,0,.35);border-radius:12px
         <form id="connect-form" class="row">
           <div class="field grow"><label>HOST</label><input type="text" id="host" placeholder="play.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
           <div class="field" style="width:96px"><label>PORT</label><input type="number" id="port" value="25565" inputmode="numeric"></div>
-          <button class="btn primary" type="submit">Join</button>
+          <button class="btn primary" id="join-btn" type="submit" disabled>Join</button>
         </form>
         <div class="recent" id="recent"></div>
         <div style="margin-top:14px"><button class="btn danger" id="disconnect-btn">Disconnect</button></div>
@@ -334,45 +344,101 @@ async function pollStatus() {
   let d; try { const r = await apiFetch('/api/status'); if (!r.ok) return; d = await r.json(); } catch { return; }
   const p = $('status-pill'), t = p.querySelector('span');
   if (ses && (ses.invalid || ses.relogin.state === 'waiting')) { t.textContent = 'Sign-in needed'; p.className = 'pill warn'; }
+  else if (ses?.starting) { t.textContent = 'Starting client'; p.className = 'pill warn'; }
   else if (d.loginPending) { t.textContent = 'Sign-in needed'; p.className = 'pill warn'; }
   else if (d.running) { t.textContent = 'Running'; p.className = 'pill ok'; $('sub').textContent = 'HeadlessMC ' + (d.version || ''); }
   else { t.textContent = 'Stopped'; p.className = 'pill bad'; }
 }
+let accountPollId = 0;
 async function pollSession() {
-  try { const r = await apiFetch('/api/session'); if (!r.ok) return; ses = await r.json(); } catch { return; }
-  const st = ses.relogin.state, card = $('session-card');
-  const need = ses.invalid || !ses.loginDone || st !== 'idle';
-  card.hidden = !need;
-  card.classList.toggle('bad', ses.invalid && st === 'idle');
-  if (!need) return;
+  const id = ++accountPollId;
+  let next;
+  try { const r = await apiFetch('/api/session'); if (!r.ok) return; next = await r.json(); } catch { return; }
+  if (id !== accountPollId) return;
+  ses = next;
+  const st = ses.relogin.state, card = $('session-card'), select = $('account-select');
+  const waiting = st === 'waiting', trouble = ses.invalid || !ses.ready;
+  card.hidden = false;
+  $('join-btn').disabled = !ses.canJoin;
+  card.classList.toggle('bad', trouble);
+  card.classList.toggle('warn', !trouble && (waiting || ses.refreshDelayed));
   const h = $('session-h'), p = $('session-p');
-  $('code-box').hidden = !(st === 'waiting' && ses.code);
+  $('code-box').hidden = !(waiting && ses.code);
   $('copy-btn').hidden = $('code-box').hidden;
-  $('relogin-cancel').hidden = st !== 'waiting';
-  $('relogin-btn').hidden = st === 'waiting' || st === 'restarting';
-  if (st === 'waiting') {
-    h.textContent = 'Enter the code';
-    p.textContent = ses.code ? 'This code is single use and expires in a few minutes.' : 'Requesting a code from Microsoft...';
-    if (ses.code) { $('login-code').textContent = ses.code.code || '--------'; $('login-link').href = ses.code.fullUrl; $('login-link').textContent = ses.code.url; }
-  } else if (st === 'restarting') {
-    h.textContent = 'Signed in'; p.textContent = 'Restarting the game with the new session. This takes about two minutes.';
-  } else if (st === 'failed') {
-    h.textContent = 'Sign-in did not finish'; p.textContent = (ses.relogin.error || 'Try again.');
-  } else if (st === 'done') {
-    h.textContent = 'Signed in'; p.textContent = 'Client restarted. Join a server to continue.';
-  } else {
-    h.textContent = ses.invalid ? 'Session expired' : 'Not signed in';
-    p.textContent = ses.invalid ? 'Minecraft rejected the saved session. Sign in again to get a fresh one.' : 'No Microsoft account is linked yet.';
+  $('relogin-cancel').hidden = !waiting;
+  $('relogin-btn').hidden = !ses.ready || waiting || st === 'cancelling';
+  $('relogin-btn').textContent = ses.loginDone ? 'Sign in again' : 'Sign in with Microsoft';
+  $('account-add').hidden = !ses.loginDone || waiting || st === 'cancelling' || !ses.ready;
+  $('account-picker').hidden = ses.profiles.length === 0 || waiting || st === 'cancelling';
+  const locked = ses.busy || !ses.parked || !ses.ready;
+  $('relogin-btn').disabled = locked;
+  $('account-add').disabled = locked;
+  const profileKey = JSON.stringify([ses.profiles, ses.active]);
+  if (select.dataset.profiles !== profileKey) {
+    const picked = select.value;
+    const changed = select.dataset.active !== (ses.active || '');
+    select.dataset.profiles = profileKey;
+    select.dataset.active = ses.active || '';
+    select.replaceChildren(...ses.profiles.map(profile => {
+      const note = profile.id === ses.active ? ' (active)' : '';
+      const expired = profile.needsSignIn ? ' (sign in again)' : '';
+      return new Option(profile.name + note + expired, profile.id);
+    }));
+    if (!changed && ses.profiles.some(profile => profile.id === picked)) select.value = picked;
+    else if (ses.active) select.value = ses.active;
+  }
+  updateAccountButtons();
+  const selected = ses.profiles.find(profile => profile.id === ses.active)?.name;
+  h.textContent = 'Microsoft accounts';
+  if (!ses.ready) p.textContent = 'Account storage is unavailable. Check the dashboard logs.';
+  else if (waiting) {
+    h.textContent = 'Sign in with Microsoft';
+    p.textContent = ses.code ? 'Use this one-time code to authorize your Minecraft account.' : 'Requesting a code from Microsoft...';
+    if (ses.code) { $('login-code').textContent = ses.code.code; $('login-link').href = ses.code.fullUrl; $('login-link').textContent = ses.code.url; }
+  } else if (st === 'cancelling') p.textContent = 'Cancelling sign-in...';
+  else if (st === 'failed') p.textContent = ses.relogin.error || 'Sign-in did not finish. Try again.';
+  else if (ses.invalid) p.textContent = `Microsoft no longer accepts the saved session for ${selected}. Sign in again to use this account.`;
+  else if (ses.refreshDelayed) p.textContent = `Microsoft session refresh is delayed for ${selected}. The dashboard will retry when the client is parked.`;
+  else if (ses.starting) p.textContent = `Starting the client with ${selected}. It will stay at the main menu.`;
+  else if (!selected) p.textContent = 'Sign in to use your Minecraft Java profile.';
+  else if (!ses.parked) p.textContent = `Active: ${selected}. Disconnect before changing accounts.`;
+  else p.textContent = `Active: ${selected}`;
+  if (!waiting) {
+    $('login-code').textContent = '--------';
+    $('login-link').removeAttribute('href');
+    $('login-link').textContent = '';
   }
 }
-$('relogin-btn').onclick = async () => { const b = $('relogin-btn'); b.disabled = true; try { await post('/api/relogin'); await pollSession(); } catch (e) { toast(e.message); } b.disabled = false; };
-$('relogin-cancel').onclick = async () => { try { await post('/api/relogin/cancel'); pollSession(); } catch (e) { toast(e.message); } };
+function updateAccountButtons() {
+  const selected = $('account-select').value;
+  const locked = !ses || ses.busy || !ses.parked || !ses.ready;
+  $('account-switch').disabled = locked || !selected || selected === ses.active;
+  $('account-remove').disabled = locked || !selected || (selected === ses.active && ses.profiles.length > 1);
+  $('account-remove').title = selected === ses?.active && ses.profiles.length > 1 ? 'Switch to another account first' : '';
+}
+$('account-select').onchange = updateAccountButtons;
+async function accountAction(button, route, body = {}) {
+  $(button).disabled = true;
+  try { await post(route, body); } catch (e) { toast(e.message); }
+  finally { $(button).disabled = false; await pollSession(); }
+}
+$('relogin-btn').onclick = () => accountAction('relogin-btn', '/api/relogin');
+$('relogin-cancel').onclick = () => accountAction('relogin-cancel', '/api/relogin/cancel');
+$('account-add').onclick = () => accountAction('account-add', '/api/accounts/add');
+$('account-switch').onclick = () => accountAction('account-switch', '/api/accounts/switch', { id: $('account-select').value });
+$('account-remove').onclick = () => {
+  const id = $('account-select').value, name = $('account-select').selectedOptions[0]?.textContent;
+  if (id && confirm(`Remove ${name} from this dashboard? You can add the account again later.`)) {
+    accountAction('account-remove', '/api/accounts/remove', { id });
+  }
+};
 $('copy-btn').onclick = () => { const c = $('login-code').textContent; if (navigator.clipboard) navigator.clipboard.writeText(c).then(() => toast('Copied', true)).catch(() => toast('Copy failed')); };
 
 // ---- actions ----
 function busy(id, fn, okMsg) { $(id).onclick = async () => { const b = $(id); b.disabled = true; try { await fn(); if (okMsg) toast(okMsg, true); } catch (e) { toast(e.message); } b.disabled = false; }; }
 $('connect-form').onsubmit = async (e) => {
   e.preventDefault();
+  if (!ses?.canJoin) return toast('Wait for the selected Minecraft account to be ready');
   const host = $('host').value.trim(), port = Number($('port').value) || 25565;
   if (!host) return toast('Enter a host');
   try { await post('/api/connect', { host, port }); saveServer(host, port); toast('Joining ' + host, true); } catch (err) { toast(err.message); }

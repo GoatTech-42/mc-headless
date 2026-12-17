@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { exec } = require('child_process');
+const { Accounts } = require('./accounts');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HMC_HOME = process.env.HMC_HOME || '/data';
@@ -25,7 +25,6 @@ function readVersionEvidence() {
     return { version: 'unknown', source: 'none', note: 'no launch-version file (dashboard standalone or game not launched)' };
   }
 }
-const LOGIN_DONE = path.join(HMC_HOME, 'logs', '.login-done');
 const SERVER_TARGET = path.join(HMC_HOME, 'server.target');
 const HMC_CMD = path.join(HMC_HOME, 'hmc-cmd.log');
 
@@ -54,7 +53,7 @@ const pub = path.join(__dirname, 'public');
 if (fs.existsSync(pub)) app.use((req,res,next)=>{ if(req.path==='/'||req.path.endsWith('.html')) res.setHeader('Cache-Control','no-store'); next(); }, express.static(pub));
 
 // Password login with brute-force protection. Public: health, status,
-// login-code, auth-check, login/logout. Everything else under /api needs a
+// auth-check, login/logout. Everything else under /api needs a
 // session cookie. DASH_TOKEN survives ONLY as the shared secret on the
 // pulse revival endpoints (service-to-service) - it no longer logs anyone in.
 const PASSWORD_HASH_FILE = path.join(DATA_DIR, 'dashboard-password.hash');
@@ -231,11 +230,13 @@ function appendCmd(line) {
 
 // Best-effort live command into the running game (HMC reads hmc-cmd.log via stdin).
 function hmc(line) {
+  const connecting = line.startsWith('connect ');
+  if (connecting && connectIssue()) return false;
   try {
     fs.appendFileSync(HMC_CMD, line + '\n');
-  } catch (e) {
-    console.error(e);
-  }
+    if (connecting) connectGuardUntil = Date.now() + 30_000;
+    return true;
+  } catch { return false; }
 }
 
 function bad(res, status, error) {
@@ -260,10 +261,7 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/status', (_req, res) => {
   const ev = readVersionEvidence();
-  let loginPending = true;
-  try {
-    if (fs.existsSync(LOGIN_DONE)) loginPending = false;
-  } catch {}
+  const loginPending = !accounts.active;
   res.json({
     running: isRunning(),
     loginPending,
@@ -331,17 +329,10 @@ function currentJoinJson(info, marker, accept) {
 }
 
 app.get('/api/login-code', (_req, res) => {
-  if (fs.existsSync(LOGIN_DONE)) return bad(res, 404, 'Already logged in');
-  const raw = tail(path.join(LOGS, 'login.log'), 500);
-  const uri = raw.match(/https?:\/\/[^\s]*microsoft\.com\/link[^\s]*/i);
-  const code = raw.match(/\b[A-Z0-9]{8}\b/);
-  if (!uri || !code) return bad(res, 404, 'No pending login code');
-  res.json({
-    code: code[0],
-    url: uri[0].replace(/[?&]otc=.*$/i, ''), // verification_uri
-    fullUrl: `${uri[0].replace(/[?&]otc=.*$/i, '')}?otc=${code[0]}`,
-    raw: raw.trim().split('\n').slice(-1)[0],
-  });
+  res.setHeader('Cache-Control', 'no-store');
+  const code = accounts.flow.state === 'waiting' ? accounts.flow.code : null;
+  if (!code) return bad(res, 404, 'No pending login code');
+  res.json(code);
 });
 
 app.post('/api/chat', (req, res) => {
@@ -404,7 +395,11 @@ app.post('/api/script', (req, res) => {
     if (!explicit) return res.json({ ok: true, script: name, action: 'start', rejoin: false, note: 'No server chosen yet; the script runs on your next join.' });
     hmc('disconnect');
     if (global.__rejoinTimer) clearTimeout(global.__rejoinTimer);
-    global.__rejoinTimer = setTimeout(() => { global.__rejoinTimer = null; hmc(`connect ${explicit.host} ${explicit.port}`); }, 8000);
+    const selected = accounts.active, plan = connectionPlan;
+    global.__rejoinTimer = setTimeout(() => {
+      global.__rejoinTimer = null;
+      if (accounts.active === selected && connectionPlan === plan) hmc(`connect ${explicit.host} ${explicit.port}`);
+    }, 8000);
     return res.json({ ok: true, script: name, action: 'start', target: explicit.target });
   }
 
@@ -576,6 +571,8 @@ app.post('/api/connect', (req, res) => {
     return bad(res, 400, 'invalid host');
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     return bad(res, 400, 'invalid port');
+  const issue = connectIssue();
+  if (issue) return bad(res, 409, issue);
   const target = `${host}:${port}`;
   try {
     fs.writeFileSync(SERVER_TARGET, target);
@@ -583,12 +580,17 @@ app.post('/api/connect', (req, res) => {
     console.error(e);
     return bad(res, 500, 'Failed to write server.target');
   }
-  hmc(`connect ${host} ${port}`);
+  if (!hmc(`connect ${host} ${port}`)) return bad(res, 503, 'Could not send the join command');
   res.json({ ok: true, target });
 });
 
 app.post('/api/disconnect', (_req, res) => {
-  hmc('disconnect');
+  // Explicit parking cancels delayed joins. A graceful quit returns to a fresh
+  // menu even if this game version does not log a multiplayer disconnect.
+  connectionPlan++;
+  if (global.__rejoinTimer) clearTimeout(global.__rejoinTimer);
+  global.__rejoinTimer = null;
+  if (currentLaunch() && !hmc('quit')) return bad(res, 503, 'Could not send the disconnect command');
   res.json({ ok: true });
 });
 
@@ -751,11 +753,15 @@ app.post('/api/revive-key', (req, res) => {
 
   // Human-plausible reconnect: wait a bit like a person coming back, then rejoin.
   const { host, port, target } = readTarget();
+  const selected = accounts.active, plan = connectionPlan;
   const preDelay = 20000 + Math.floor(Math.random() * 70000);
   appendCmd(`revive-key ${id} -> reconnect ${target} in ${Math.round(preDelay / 1000)}s`);
   setTimeout(() => {
+    if (accounts.active !== selected || connectionPlan !== plan) return;
     hmc('disconnect');
-    setTimeout(() => hmc(`connect ${host} ${port}`), 8000 + Math.floor(Math.random() * 7000));
+    setTimeout(() => {
+      if (accounts.active === selected && connectionPlan === plan) hmc(`connect ${host} ${port}`);
+    }, 8000 + Math.floor(Math.random() * 7000));
   }, preDelay);
 
   watchReviveResult(id, callbackUrl, now);
@@ -763,88 +769,80 @@ app.post('/api/revive-key', (req, res) => {
 });
 
 
-// --- Session health + in-UI re-login (Microsoft device code) ---
-const HMC_JAR = (() => {
-  try {
-    const f = fs.readdirSync('/headlessmc').filter((x) => /^headlessmc-launcher-wrapper.*\.jar$/.test(x)).sort()[0];
-    return f ? path.join('/headlessmc', f) : '';
-  } catch { return ''; }
-})();
-const LOGIN_LOG = path.join(LOGS, 'login.log');
-let relogin = { state: 'idle', startedAt: 0, finishedAt: 0, error: null, proc: null };
+// --- Microsoft account control. Launches always start at the main menu. ---
+const LAUNCH_IDENTITY = path.join(HMC_HOME, '.game-launch-session');
+let connectGuardUntil = 0;
+let connectionPlan = 0;
+let quitAttempt = { key: '', at: 0 };
 
-function sessionInvalid() {
-  const t = tail(path.join(GDIR, 'logs', 'latest.log'), 400);
-  const lines = t.split('\n');
-  let last = -1;
-  lines.forEach((l, i) => { if (/invalid session|401.*(profile|key ?pair)|InsufficientPrivileges|Failed to fetch profile key pair/i.test(l)) last = i; });
-  if (last < 0) return false;
-  // a later successful join clears it
-  return !lines.slice(last + 1).some((l) => /Connecting to |Joined|Starting integrated|Loaded \d+ advancements|logged in with entity id/i.test(l));
+function currentLaunch() {
+  try {
+    const [pid, inode, started] = fs.readFileSync(LAUNCH_IDENTITY, 'utf8').trim().split(' ');
+    if (!/^\d+$/.test(pid) || !/^\d+$/.test(inode) || !/^\d+$/.test(started)) return null;
+    const cmd = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+    if (!cmd.includes('launch') || !cmd.includes('--command') ||
+        !cmd.some(part => /(?:^|\/)headlessmc-launcher-wrapper[^/]*\.jar$/.test(part))) return null;
+    return { inode, started: Number(started), key: `${pid}:${started}` };
+  } catch { return null; }
+}
+function currentGameLog(launch) {
+  try {
+    return fs.statSync(path.join(GDIR, 'logs', 'latest.log')).mtimeMs >= launch.started;
+  } catch { return false; }
+}
+function parkedForAccounts() {
+  const launch = currentLaunch();
+  return !launch || (Date.now() >= connectGuardUntil && currentGameLog(launch) && observedGame() === 'menu');
+}
+function selectedInode() {
+  try { return fs.statSync(accounts.launchStore, { bigint: true }).ino.toString(); }
+  catch { return null; }
+}
+function requestAccountReload() {
+  const launch = currentLaunch();
+  if (!launch || launch.inode === selectedInode() || !parkedForAccounts() ||
+      (quitAttempt.key === launch.key && Date.now() - quitAttempt.at < 60_000)) return;
+  if (hmc('quit')) quitAttempt = { key: launch.key, at: Date.now() };
+}
+const accounts = new Accounts({ home: HMC_HOME, parked: parkedForAccounts, reload: requestAccountReload });
+try { accounts.initialize(); } catch { console.error('Microsoft account store could not be initialized; legacy data was not replaced with an empty store'); }
+setInterval(() => {
+  try { requestAccountReload(); } catch { /* launcher may be stopped */ }
+  accounts.tick().catch(() => console.error('Microsoft account refresh could not complete'));
+}, 60_000).unref();
+
+function connectIssue() {
+  try { return checkJoinSession(); } catch { return 'Microsoft account storage is unavailable'; }
+}
+function checkJoinSession() {
+  if (!accounts.ready || !accounts.active) return 'Select a Microsoft account before joining';
+  if (accounts.health(accounts.active).reason === 'reauth') return 'Sign in to the active Microsoft account again before joining';
+  if (accounts.busy || accounts.isExpired(accounts.active)) return 'Wait for the Microsoft account to refresh';
+  const launch = currentLaunch();
+  if (!launch || launch.inode !== selectedInode() || !currentGameLog(launch)) return 'Wait for the client to start with the selected account';
+  return null;
 }
 
 app.get('/api/session', (_req, res) => {
-  let code = null;
-  if (relogin.state === 'waiting') {
-    const raw = tail(LOGIN_LOG, 50);
-    const uri = raw.match(/https?:\/\/[^\s]*microsoft\.com\/link[^\s]*/i);
-    const c = uri && uri[0].match(/otc=([A-Z0-9]{6,10})/i);
-    if (uri) {
-      const base = uri[0].replace(/[?&]otc=.*$/i, '');
-      code = { code: c ? c[1] : null, url: base, fullUrl: uri[0] };
-    }
-  }
-  res.json({
-    loginDone: fs.existsSync(LOGIN_DONE),
-    invalid: sessionInvalid(),
-    relogin: { state: relogin.state, startedAt: relogin.startedAt, finishedAt: relogin.finishedAt, error: relogin.error },
-    code,
-  });
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const status = accounts.status();
+    const issue = connectIssue();
+    res.json({ ...status, parked: parkedForAccounts(), canJoin: !issue, starting: !!status.active && !status.invalid &&
+      !status.busy && !status.refreshDelayed && !!issue });
+  } catch { bad(res, 503, 'Microsoft account storage is unavailable'); }
 });
-
-app.post('/api/relogin', (_req, res) => {
-  if (!HMC_JAR) return bad(res, 500, 'HeadlessMC launcher not found');
-  if (relogin.state === 'waiting' || relogin.state === 'restarting') return res.json({ ok: true, state: relogin.state });
-  const prevDone = fs.existsSync(LOGIN_DONE);
-  try { fs.unlinkSync(LOGIN_DONE); } catch {}
-  try { if (fs.existsSync(LOGIN_LOG)) fs.renameSync(LOGIN_LOG, LOGIN_LOG + '.old'); } catch {}
-  let out;
-  try { out = fs.openSync(LOGIN_LOG, 'w'); } catch (e) { return bad(res, 500, 'cannot open login log'); }
-  const { spawn } = require('child_process');
-  const p = spawn('java', ['-jar', HMC_JAR, '--command', 'login'], { cwd: HMC_HOME, stdio: ['ignore', out, out], detached: false });
-  const mine = { state: 'waiting', startedAt: Date.now(), finishedAt: 0, error: null, proc: p, prevDone };
-  relogin = mine;
-  appendCmd('relogin started');
-  const timer = setTimeout(() => { try { p.kill(); } catch {} }, 12 * 60 * 1000);
-  p.on('exit', (code) => {
-    clearTimeout(timer);
-    if (relogin !== mine) return; // stale exit from a cancelled/replaced attempt
-    const ok = code === 0 && /success/i.test(tail(LOGIN_LOG, 50));
-    if (ok) {
-      try { fs.writeFileSync(LOGIN_DONE, ''); } catch {}
-      mine.state = 'restarting';
-      mine.finishedAt = Date.now();
-      appendCmd('relogin ok -> restarting client');
-      // Kill the game JVM; the entrypoint loop relaunches it with the fresh session.
-      exec("pkill -f '[l]aunch fabric' || true", () => {});
-      setTimeout(() => { if (mine.state === 'restarting') mine.state = 'done'; }, 90 * 1000);
-    } else {
-      if (mine.prevDone && mine.state !== 'idle') { try { fs.writeFileSync(LOGIN_DONE, ''); } catch {} }
-      if (mine.state !== 'idle') mine.state = 'failed';
-      mine.finishedAt = Date.now();
-      mine.error = code === null ? 'Timed out waiting for the code to be entered' : 'Login did not complete';
-    }
-    mine.proc = null;
-  });
-  res.json({ ok: true, state: 'waiting' });
-});
-
-app.post('/api/relogin/cancel', (_req, res) => {
-  relogin.state = 'idle';
-  if (relogin.proc) { try { relogin.proc.kill(); } catch {} }
-  if (relogin.prevDone) { try { fs.writeFileSync(LOGIN_DONE, ''); } catch {} }
-  res.json({ ok: true });
-});
+function accountAction(req, res, go) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!req.is('application/json')) return bad(res, 415, 'Expected a JSON request');
+  try { res.json({ ok: true, ...go() }); }
+  catch (e) { bad(res, e.status || 500, e.status ? e.message : 'Microsoft account operation failed'); }
+}
+app.post('/api/relogin', (req, res) => accountAction(req, res, () => ({ state: accounts.start(false) })));
+app.post('/api/relogin/cancel', (req, res) => accountAction(req, res, () => accounts.cancel()));
+app.post('/api/accounts/add', (req, res) => accountAction(req, res, () => ({ state: accounts.start(true) })));
+app.post('/api/accounts/switch', (req, res) => accountAction(req, res, () => accounts.switch(req.body?.id)));
+app.post('/api/accounts/remove', (req, res) => accountAction(req, res, () => accounts.remove(req.body?.id)));
 
 // --- AFK scripts: list with installed/active state ---
 const SCRIPT_META = {

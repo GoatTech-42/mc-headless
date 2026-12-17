@@ -41,6 +41,8 @@ test('first-run setup, login, persistence and overwrite protection', async () =>
     assert.deepEqual(await (await request('/api/auth-check')).json(), { authed: false, configured: false });
     assert.equal((await request('/api/logs')).status, 401);
     assert.equal((await request('/api/login-code')).status, 401);
+    assert.equal((await request('/api/session')).status, 401);
+    assert.equal((await request('/api/accounts/add', {})).status, 401);
     const publicStatus = await (await request('/api/status')).json();
     assert.equal(publicStatus.gameTail, undefined);
     assert.equal(publicStatus.logTail, undefined);
@@ -56,6 +58,12 @@ test('first-run setup, login, persistence and overwrite protection', async () =>
     const cookie = login.headers.get('set-cookie').split(';')[0];
     assert.deepEqual(await (await request('/api/auth-check', undefined, cookie)).json(), { authed: true, configured: true });
     assert.equal((await request('/api/logs', undefined, cookie)).status, 200);
+    const gameSession = await request('/api/session', undefined, cookie);
+    assert.equal(gameSession.headers.get('cache-control'), 'no-store');
+    assert.deepEqual((await gameSession.json()).profiles, []);
+    assert.equal((await request('/api/login-code', undefined, cookie)).status, 404);
+    assert.equal((await request('/api/connect', { host: 'example.invalid' }, cookie)).status, 409);
+    assert.equal(fs.existsSync(path.join(root, 'server.target')), false);
     assert.equal((await request('/api/chat', { msg: 'hello\nstop' }, cookie)).status, 400);
     assert.equal((await request('/api/chat', { msg: 'hello\rstop' }, cookie)).status, 400);
     assert.equal(fs.existsSync(path.join(root, 'hmc-cmd.log')), false);

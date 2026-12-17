@@ -20,6 +20,7 @@ test('media is authenticated and belongs to the current Minecraft launch', async
   fs.mkdirSync(path.dirname(log), { recursive: true });
   fs.mkdirSync(fixtureCode);
   fs.copyFileSync(path.join(repo, 'server.js'), path.join(fixtureCode, 'server.js'));
+  fs.copyFileSync(path.join(repo, 'accounts.js'), path.join(fixtureCode, 'accounts.js'));
   fs.symlinkSync(path.join(repo, 'node_modules'), path.join(fixtureCode, 'node_modules'));
   fs.writeFileSync(path.join(fixtureCode, 'camera-capture.py'), `import sys, base64\nsys.stdout.buffer.write(base64.b64decode(${JSON.stringify(png.toString('base64'))}))\n`);
   fs.writeFileSync(log, 'Previous launch, must disappear\n');
