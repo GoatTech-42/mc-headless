@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../server.js'),'utf8');
-function harness(){let lines=[],running=true;const routes={};const box={fs:{statSync:()=>({mtimeMs:Date.now(),size:lines.join('\n').length}),readFileSync:()=>lines.join('\n')},path:require('node:path'),GDIR:'/synthetic',isRunning:()=>running,Date,app:{get:(p,f)=>routes[p]=f}};
+function harness(){let lines=[],running=true;const routes={};const box={fs:{statSync:()=>({mtimeMs:Date.now(),size:lines.join('\n').length}),readFileSync:()=>lines.join('\n')},path:require('node:path'),GDIR:'/synthetic',isRunning:()=>running,readTarget:()=>null,Date,app:{get:(p,f)=>routes[p]=f}};
 let a=source.indexOf('const transitionAt =');let b=source.indexOf("app.get('/api/login-code',",a);let c=source.indexOf('// Telemetry contract v2');let d=source.indexOf('const REVIVE_STATE_FILE',c);let e=source.indexOf('// desired = configured');let f=source.indexOf("app.get('/api/scripts',",e);
 vm.createContext(box);vm.runInContext(source.slice(a,b).replace('const transitionAt = Date.now();','const transitionAt = Date.now()-120000;')+source.slice(c,d)+source.slice(e,f)+';this.scriptObserved=scriptObserved;this.gameInfo=gameInfo;',box);
 return {set:(l,r=true)=>{lines=l;running=r;vm.runInContext("gameCache={key:'',info:null}",box)},read:()=>{let value;routes['/api/telemetry']({}, {setHeader:()=>{},json:x=>value=x});return value},box};}
@@ -27,3 +27,14 @@ h.set([J,line(sample({inventory:[{name:'Joined trophy',count:1}]}))]);assert.equ
 h.set([J,line(sample({inventory:[{name:'Disconnecting stick',count:1}]}))]);assert.equal(h.read().status,'live');
 h.set(['Joined',line(sample())]);assert.equal(h.box.gameInfo().game,'menu');});
 test('real lifecycle lines still change state',()=>{const h=harness();h.set([J]);assert.equal(h.box.gameInfo().game,'in-world');h.set([J,CONN]);assert.equal(h.box.gameInfo().game,'connecting');h.set([J,D]);assert.equal(h.box.gameInfo().game,'menu');h.set([J,STOP]);assert.equal(h.box.gameInfo().game,'menu');h.set([P+'Player1[/1.2.3.4:5] logged in with entity id 7 at (0,0,0)']);assert.equal(h.box.gameInfo().game,'in-world');h.set([P+'Loaded 1000 advancements']);assert.equal(h.box.gameInfo().game,'in-world');});
+
+
+test('DonutSMP balance is fresh, bounded, and scoped to the known server',()=>{
+ const h=harness(), current=extra=>'TELEMETRY '+JSON.stringify(sample(extra));
+ h.box.readTarget=()=>({host:'donutsmp.net',port:25565});
+ h.set([J,current({donut_balance:'$58.2M'})]); assert.equal(h.read().donut_balance,'$58.2M');
+ h.set([J,current({donut_balance:'$12,34'})]); assert.equal(h.read().donut_balance,null);
+ h.set([J,current({donut_balance:'$58.2M',ts:Date.now()/1000-20})]); assert.equal(h.read().donut_balance,undefined);
+ h.box.readTarget=()=>({host:'elsewhere.invalid',port:25565});
+ h.set([J,current({donut_balance:'$58.2M'})]); assert.equal(h.read().donut_balance,null);
+});

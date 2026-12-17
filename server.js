@@ -508,6 +508,9 @@ app.post('/api/disconnect', (_req, res) => {
 // live | stale | unavailable (+ reason), so old/previous-session samples never look current.
 const TELEMETRY_FRESH_SEC = 10;
 const isNumOrNull = (v) => v === null || (typeof v === 'number' && Number.isFinite(v));
+function safeDonutBalance(value) {
+  return typeof value === 'string' && value.length <= 28 && /^\$(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?[KMBT]?$/.test(value) ? value : null;
+}
 function validTelemetry(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return false;
   if (o.v !== 2 || typeof o.ts !== 'number' || !Number.isFinite(o.ts) || typeof o.session !== 'string' || !o.session) return false;
@@ -533,6 +536,8 @@ app.get('/api/telemetry', (_req, res) => {
   if (body.status === 'live') {
     for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'health']) body[k] = o[k];
     body.inventory = o.inventory === null ? null : o.inventory.slice(0, 12);
+    const target = readTarget();
+    body.donut_balance = target && /^donutsmp\.net\.?$/i.test(target.host) && target.port === 25565 ? safeDonutBalance(o.donut_balance) : null;
     body.missing = ['x', 'y', 'z', 'yaw', 'pitch', 'health', 'inventory'].filter((k) => body[k] === null);
     if (['x', 'y', 'z'].every((k) => body[k] === null)) { body.status = 'unavailable'; body.reason = 'no-player-data'; }
   } else {
@@ -783,6 +788,142 @@ app.get('/api/scripts', (_req, res) => {
       return { name, ...SCRIPT_META[name], installed, desired, ...ob, active: ob.observed === 'running' };
     }),
   });
+});
+
+// Script library: dashboard files are inert drafts, never in Minescript's search path.
+const LIBRARY_LIMIT = 32 * 1024;
+const LIBRARY_FILES = 40;
+const LIBRARY_NAME = /^[a-z][a-z0-9_]{0,39}\.py$/;
+function libraryRoot(kind, create = false) {
+  const parent = fs.realpathSync(kind === 'drafts' ? DATA_DIR : GDIR);
+  const dir = path.join(parent, kind === 'drafts' ? 'script-drafts' : 'minescript');
+  if (kind === 'drafts') {
+    let gameRoot;
+    try { gameRoot = fs.realpathSync(GDIR); }
+    catch (e) { if (e.code !== 'ENOENT') throw e; gameRoot = path.resolve(GDIR); }
+    const discovered = path.join(gameRoot, 'minescript');
+    if (dir === discovered || dir.startsWith(discovered + path.sep)) throw new Error('Drafts overlap the installed-script folder');
+  }
+  if (create) {
+    try { fs.mkdirSync(dir, { mode: 0o700 }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  const st = fs.lstatSync(dir);
+  if (!st.isDirectory() || st.isSymbolicLink() || fs.realpathSync(dir) !== dir) throw new Error('Unsafe library directory');
+  return dir;
+}
+function libraryFilename(kind, name) {
+  return typeof name === 'string' && LIBRARY_NAME.test(name) && (
+    kind === 'drafts' || (kind === 'installed' && SCRIPT_ALLOW.has(name.slice(0, -3)))
+  );
+}
+function libraryFiles(kind) {
+  let dir;
+  try { dir = libraryRoot(kind); } catch (e) { if (e.code === 'ENOENT') return []; throw e; }
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && libraryFilename(kind, entry.name))
+    .map((entry) => entry.name).sort();
+}
+function libraryWriteAllowed(req) {
+  if (req.get('X-MC-Script-Library') !== '1') return false;
+  // The custom header requires a preflight off-origin; this API offers no CORS.
+  const site = req.get('Sec-Fetch-Site');
+  if (site && site !== 'same-origin') return false;
+  const origin = req.get('Origin');
+  if (!origin) return true;
+  try { const url = new URL(origin); return ['http:', 'https:'].includes(url.protocol) && url.host === req.get('Host'); }
+  catch { return false; }
+}
+function draftText(source) {
+  return typeof source === 'string' && !!source.trim() && !source.includes('\0') && !/[\uD800-\uDFFF]/u.test(source);
+}
+function draftRevision(source) { return require('crypto').createHash('sha256').update(source).digest('hex'); }
+function libraryError(e, res) {
+  if (['ENOENT', 'ELOOP'].includes(e.code)) return bad(res, 404, 'Script not found');
+  if (e.code === 'EEXIST') return bad(res, 409, 'Draft already exists; choose a new name');
+  console.error('script library storage unavailable', e.code || 'unsafe-directory');
+  return bad(res, 500, 'Script library unavailable');
+}
+app.use('/api/script-library', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+});
+app.get('/api/script-library', (_req, res) => {
+  try { res.json({ installed: libraryFiles('installed'), drafts: libraryFiles('drafts') }); }
+  catch (e) { libraryError(e, res); }
+});
+app.get('/api/script-library/:kind/:name', (req, res) => {
+  const { kind, name } = req.params;
+  if (!libraryFilename(kind, name)) return bad(res, 404, 'Script not found');
+  let fd;
+  try {
+    const file = path.join(libraryRoot(kind), name);
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    const st = fs.fstatSync(fd);
+    if (!st.isFile() || st.nlink !== 1) return bad(res, 404, 'Script not found');
+    if (st.size > LIBRARY_LIMIT) return bad(res, 413, 'Script is too large to show');
+    const bytes = Buffer.alloc(LIBRARY_LIMIT + 1);
+    const n = fs.readSync(fd, bytes, 0, bytes.length, 0);
+    if (n > LIBRARY_LIMIT) return bad(res, 413, 'Script is too large to show');
+    const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, n));
+    return res.json({ name, source, revision: kind === 'drafts' ? draftRevision(source) : null });
+  } catch (e) { return libraryError(e, res); }
+  finally { if (fd !== undefined) fs.closeSync(fd); }
+});
+app.post('/api/script-library/drafts', (req, res) => {
+  if (!libraryWriteAllowed(req) || !req.is('application/json')) return bad(res, 403, 'Draft writes need the dashboard');
+  const { name, source } = req.body || {};
+  if (!libraryFilename('drafts', name)) return bad(res, 400, 'Use a lowercase .py filename, with letters, digits, or underscores');
+  if (SCRIPT_ALLOW.has(name.slice(0, -3))) return bad(res, 409, 'This name is reserved for an installed script');
+  if (!draftText(source)) return bad(res, 400, 'Paste non-empty UTF-8 script text');
+  if (Buffer.byteLength(source) > LIBRARY_LIMIT) return bad(res, 413, 'Drafts must be 32 KiB or less');
+  try {
+    const dir = libraryRoot('drafts', true);
+    if (libraryFiles('drafts').length >= LIBRARY_FILES) return bad(res, 409, 'Draft library is full');
+    fs.writeFileSync(path.join(dir, name), source, { flag: 'wx', mode: 0o600, encoding: 'utf8' });
+    return res.status(201).json({ name, draft: true, revision: draftRevision(source) });
+  } catch (e) { return libraryError(e, res); }
+});
+app.put('/api/script-library/drafts/:name', (req, res) => {
+  if (!libraryWriteAllowed(req) || !req.is('application/json')) return bad(res, 403, 'Draft writes need the dashboard');
+  const { name } = req.params;
+  const { source, revision } = req.body || {};
+  if (!libraryFilename('drafts', name)) return bad(res, 404, 'Draft not found');
+  if (!draftText(source) || typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision)) return bad(res, 400, 'Draft text and a valid revision are required');
+  if (Buffer.byteLength(source) > LIBRARY_LIMIT) return bad(res, 413, 'Drafts must be 32 KiB or less');
+  let temp;
+  try {
+    const dir = libraryRoot('drafts');
+    const target = path.join(dir, name);
+    const fd = fs.openSync(target, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    try {
+      const st = fs.fstatSync(fd);
+      if (!st.isFile() || st.nlink !== 1 || st.size > LIBRARY_LIMIT) return bad(res, 404, 'Draft not found');
+      const bytes = Buffer.alloc(LIBRARY_LIMIT + 1);
+      const n = fs.readSync(fd, bytes, 0, bytes.length, 0);
+      if (n > LIBRARY_LIMIT || draftRevision(bytes.subarray(0, n)) !== revision) return bad(res, 409, 'Draft changed; reopen it before saving');
+    } finally { fs.closeSync(fd); }
+    const candidate = path.join(dir, '.save-' + require('crypto').randomBytes(16).toString('hex'));
+    const out = fs.openSync(candidate, 'wx', 0o600);
+    temp = candidate;
+    try { fs.writeFileSync(out, source, 'utf8'); fs.fsyncSync(out); } finally { fs.closeSync(out); }
+    fs.renameSync(temp, target);
+    temp = undefined;
+    return res.json({ name, revision: draftRevision(source) });
+  } catch (e) { return libraryError(e, res); }
+  finally { if (temp) try { fs.unlinkSync(temp); } catch {} }
+});
+app.delete('/api/script-library/drafts/:name', (req, res) => {
+  if (!libraryWriteAllowed(req)) return bad(res, 403, 'Draft writes need the dashboard');
+  const { name } = req.params;
+  if (!libraryFilename('drafts', name)) return bad(res, 404, 'Draft not found');
+  try {
+    const filename = path.join(libraryRoot('drafts'), name);
+    const st = fs.lstatSync(filename);
+    if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1) return bad(res, 404, 'Draft not found');
+    fs.unlinkSync(filename);
+    return res.status(204).end();
+  } catch (e) { return libraryError(e, res); }
 });
 
 // 404 + error handler
