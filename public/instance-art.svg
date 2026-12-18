@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 156" fill="none">
+  <defs>
+    <pattern id="studs" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M1 1h2v2H1z" fill="#000" opacity=".18"/></pattern>
+    <linearGradient id="fade"><stop stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#ffffff" stop-opacity=".18"/></linearGradient>
+  </defs>
+  <path d="m1 142 185-107m-127 121L262 39m-124 117L330 45m-108 111L420 42M73 9l254 147M163 0l254 147M281 0l139 81" stroke="url(#fade)"/>
+  <g transform="translate(243 4)">
+    <path d="m0 47 82-47 81 47-81 47z" fill="#e1e1e1"/>
+    <path d="m0 47 82 47v54L0 101z" fill="#757575"/>
+    <path d="m82 94 81-47v54l-81 47z" fill="#373737"/>
+    <path d="m0 47 82-47 81 47-81 47z" fill="url(#studs)"/>
+    <path d="m0 47 82-47 81 47-81 47zm0 0v54l82 47m0-54v54l81-47V47" stroke="#f1f1f1" stroke-opacity=".44" stroke-width=".7"/>
+    <path d="m0 71 82 47 81-47m-144-25 63 36 62-36-62-36zm17 0 46 26 45-26-45-26z" stroke="#080808" stroke-opacity=".35"/>
+    <path d="m61 47 21-12 20 12-20 12z" fill="#151515"/><path d="m73 47 9-5 8 5-8 5z" fill="#f6f6f6"/>
+  </g>
+  <g transform="translate(176 76)"><path d="m0 22 38-22 38 22-38 22z" fill="#6e6e6e"/><path d="m0 22 38 22v25L0 47z" fill="#303030"/><path d="m38 44 38-22v25L38 69z" fill="#151515"/><path d="m0 22 38-22 38 22-38 22zm0 0v25l38 22m0-25v25l38-22V22" stroke="#aaa" stroke-opacity=".48" stroke-width=".65"/></g>
+</svg>

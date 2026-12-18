@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101010">
+<title>mc-headless</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<style>
+:root{
+  --bg:#0b0d10; --ink:#f2f4f7; --mute:#9aa3ae; --faint:#6b7480;
+  --line:rgba(255,255,255,.09); --glass:rgba(255,255,255,.055); --glass2:rgba(255,255,255,.09);
+  --ok:#5be08a; --warn:#f5b84b; --bad:#ff6b6b; --acc:#8ab4ff;
+  --r:18px; --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg)}
+body{font:15px/1.45 var(--font);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(900px 520px at 12% -8%,rgba(70,110,200,.28),transparent 60%),
+             radial-gradient(800px 520px at 100% 0,rgba(60,170,140,.16),transparent 55%),var(--bg);
+  background-attachment:fixed}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);
+  -webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 12px 40px rgba(0,0,0,.28)}
+.shell{max-width:1080px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 20px 110px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+header img{width:34px;height:34px;border-radius:9px}
+header h1{font-size:17px;font-weight:600;letter-spacing:-.01em}
+header small{display:block;font-size:12px;color:var(--mute);font-weight:400;margin-top:1px}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:99px;font-size:13px;background:var(--glass);border:1px solid var(--line)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.pill.ok i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.pill.warn i{background:var(--warn)}
+.pill.bad i{background:var(--bad)}
+nav.side{display:flex;gap:4px;margin-bottom:22px}
+nav.side button{background:none;border:0;padding:8px 14px;border-radius:10px;color:var(--mute);cursor:pointer;font-weight:500}
+nav.side button.on{background:var(--glass2);color:var(--ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{padding:20px;min-width:0}
+.grid>*{min-width:0}
+.shell{overflow-x:hidden}
+#chat-form input{flex:1;min-width:0;width:auto}
+.card.wide{grid-column:1/-1}
+h2{font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.04em;text-transform:uppercase;margin-bottom:14px}
+.sub{color:var(--mute);font-size:14px}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:6px}
+.field.grow{flex:1;min-width:140px}
+label{font-size:11px;color:var(--faint);letter-spacing:.06em;font-weight:600}
+input[type=text],input[type=number],input[type=password]{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);
+  border-radius:12px;padding:11px 13px;outline:none;transition:border-color .15s}
+input:focus{border-color:rgba(138,180,255,.6)}
+.btn{background:var(--glass2);border:1px solid var(--line);border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:500;transition:background .15s,transform .05s}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--ink);color:#0b0d10;border-color:transparent}
+.btn.primary:hover{background:#fff}
+.btn.danger{color:var(--bad)}
+.recent{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.recent button{background:none;border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:13px;color:var(--mute);cursor:pointer;font-family:var(--mono)}
+.recent button:hover{color:var(--ink);border-color:rgba(255,255,255,.25)}
+.session.warn{border-color:rgba(245,184,75,.35)}
+#account-select{min-height:42px;max-width:100%;font:inherit;border:1px solid var(--line);border-radius:12px;background:#181b20;color:var(--ink);padding:9px 12px}
+.account-picker{margin-top:12px}
+.account-picker[hidden]{display:none}
+@media(max-width:560px){.account-picker .field{flex-basis:100%}}
+.session.bad{border-color:rgba(255,107,107,.4)}
+.code{font:600 34px/1 var(--mono);letter-spacing:.14em;margin:14px 0 8px}
+.steps{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+a{color:var(--acc);text-decoration:none;word-break:break-all}
+.scripts{display:flex;flex-direction:column}
+.script{display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.script:first-of-type{border-top:0;padding-top:0}
+.script .t{flex:1}
+.script b{font-weight:600;display:block}
+.script span{color:var(--mute);font-size:13.5px}
+.script em{display:block;font-style:normal;color:var(--faint);font-size:12.5px;margin-top:2px}
+.tog{position:relative;width:46px;height:28px;border-radius:99px;background:rgba(255,255,255,.14);border:0;cursor:pointer;flex:none;transition:background .2s}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.tog.on{background:var(--ok)}
+.tog.on::after{transform:translateX(18px)}
+.tog:disabled{opacity:.4}
+.pad{display:grid;grid-template-columns:repeat(3,56px);gap:8px;justify-content:start}
+.pad .btn{padding:0;height:52px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.m{background:rgba(0,0,0,.22);border-radius:12px;padding:10px 12px}
+.m span{display:block;font-size:11px;color:var(--faint);letter-spacing:.06em;text-transform:uppercase}
+.m b{font:500 16px var(--mono);overflow-wrap:anywhere}
+.inv{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.inv div{background:rgba(0,0,0,.22);border-radius:8px;padding:4px 9px;font-size:13px}
+.inv b{margin-left:6px;color:var(--mute);font-weight:500}
+.seg{display:inline-flex;background:rgba(0,0,0,.25);border-radius:10px;padding:3px;margin-bottom:12px}
+.seg button{background:none;border:0;padding:6px 14px;border-radius:8px;color:var(--mute);cursor:pointer;font-size:13px}
+.seg button.on{background:var(--glass2);color:var(--ink)}
+pre.logs{font:12px/1.5 var(--mono);background:rgba(0,0,0,.35);border-radius:12px;padding:14px;max-height:56vh;overflow:auto;white-space:pre-wrap;word-break:break-all;color:#cfd5dd}
+.pane{display:none}.pane.cur{display:block}
+.tabbar{display:none}
+#gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.gate-card{width:100%;max-width:340px;padding:28px;display:flex;flex-direction:column;gap:14px;text-align:center}
+.gate-card img{width:56px;height:56px;border-radius:14px;margin:0 auto}
+.err{color:var(--bad);font-size:13px;min-height:16px}
+#toast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,20px);background:#1c2026;border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;font-size:14px}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.ok{border-color:rgba(91,224,138,.4)}
+@media(max-width:720px){
+  .grid{grid-template-columns:1fr}
+  nav.side{display:none}
+  .tabbar{display:flex;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));padding:6px;z-index:5}
+  .tabbar button{flex:1;background:none;border:0;padding:10px 0;border-radius:12px;color:var(--mute);font-weight:500}
+  .tabbar button.on{background:var(--glass2);color:var(--ink)}
+  .code{font-size:26px;letter-spacing:.08em}
+  .shell{padding-left:14px;padding-right:14px}
+  .card{padding:16px}
+  .m b{font-size:14px}
+  .pad{grid-template-columns:repeat(3,minmax(0,64px))}
+}
+#donut-money[hidden]{display:none}
+.library{margin-top:16px}
+.library summary{cursor:pointer;font-size:16px;font-weight:600}
+.library[open] summary{margin-bottom:8px}
+.library-cols{display:grid;grid-template-columns:minmax(135px,1fr) minmax(0,3fr);gap:20px;margin-top:16px}
+.library h3{margin:10px 0 6px;font-size:13px}
+.library-list{display:flex;flex-direction:column;gap:4px;align-items:stretch;margin-bottom:12px}
+.library-list .btn{text-align:left;overflow-wrap:anywhere;min-height:40px}
+#library-form{min-width:0;display:grid;gap:8px}
+#library-form label.field{font-size:12px;color:var(--mute)}
+#library-source{display:block;resize:vertical;width:100%;min-width:0;background:#111;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.45 ui-monospace,monospace;tab-size:4;white-space:pre}
+.library-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.library-file{position:absolute;width:1px;height:1px;opacity:0}
+.library-actions:focus-within label:has(+ input:focus-visible){outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:720px){.library-cols{grid-template-columns:1fr;gap:12px}#library-form input,#library-form textarea{font-size:16px}#library-source{height:212px}}
+.camera{margin-top:16px}.camera h2{font-size:16px;margin:0 0 6px}.camera #camera-frame{display:block;max-width:100%;width:100%;height:auto;border-radius:8px;margin:10px 0;background:#0a0a0a}.camera #camera-frame[hidden]{display:none}.session-log{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<link rel="stylesheet" href="/console.css">
+</head>
+<body>
+<div id="gate" hidden>
+  <form class="glass gate-card" id="gate-form">
+    <img src="/logo.svg" alt="">
+    <div><b style="font-size:17px">mc-headless</b></div>
+    <input type="password" id="gate-pw" placeholder="Password" autocomplete="current-password">
+    <div class="err" id="gate-err"></div>
+    <button class="btn primary" type="submit" id="gate-btn">Log in</button>
+  </form>
+</div>
+
+<div class="shell" id="app" hidden>
+  <aside class="rail">
+    <div class="brand"><img src="/logo.svg" alt=""><div><strong>mc-headless</strong><small>Admin console</small></div></div>
+    <nav class="side" id="sidenav" aria-label="Dashboard">
+      <div class="nav-caption" id="rail-context">Session</div><button type="button" data-pane="home" class="on"><svg aria-hidden="true"><use href="/console-icons.svg#layout-dashboard"/></svg><span>Overview</span></button><button type="button" data-pane="control" data-live-nav><svg aria-hidden="true"><use href="/console-icons.svg#gamepad-2"/></svg><span>Control</span></button><button type="button" data-pane="logs" data-live-nav><svg aria-hidden="true"><use href="/console-icons.svg#terminal"/></svg><span>Logs</span></button>
+      <div class="nav-caption" data-admin-nav>Manage</div><button type="button" data-pane="mods" data-admin-nav><svg aria-hidden="true"><use href="/console-icons.svg#package-open"/></svg><span>Mods</span></button><button type="button" data-pane="config" data-admin-nav><svg aria-hidden="true"><use href="/console-icons.svg#file-sliders"/></svg><span>Config</span></button><button type="button" data-pane="scripts" data-admin-nav data-drafts-only><svg aria-hidden="true"><use href="/console-icons.svg#file-code-2"/></svg><span>Scripts</span></button>
+    </nav>
+    <a href="https://goattech.us/" class="brand-credit" target="_blank" rel="noopener">GoatTech<svg aria-hidden="true"><use href="/console-icons.svg#arrow-up-right"/></svg></a>
+  </aside>
+  <main class="workspace">
+    <header class="topbar"><div class="mobile-brand"><img src="/logo.svg" alt="">mc-headless</div><div class="crumb"><span>Instance</span><svg aria-hidden="true"><use href="/console-icons.svg#chevron-right"/></svg><b id="crumb-pane">Overview</b></div><span class="sp"></span><span id="status-pill" class="pill"><i></i><span>Connecting</span></span><button type="button" id="display-settings" class="icon-button" title="Display settings" aria-label="Display settings" data-drafts-only><svg aria-hidden="true"><use href="/console-icons.svg#settings"/></svg></button><button type="button" id="logout-button" class="icon-button" aria-label="Log out" title="Log out"><svg aria-hidden="true"><use href="/console-icons.svg#log-out"/></svg></button></header>
+    <div class="page-body">
+  <div class="pane cur" id="pane-home">
+    <div class="page-head"><div><h2>Overview</h2><p>Connect a Minecraft session and manage this instance.</p></div><button class="btn" type="button" id="overview-mods" data-admin-nav><svg aria-hidden="true"><use href="/console-icons.svg#package-open"/></svg>Manage mods</button></div>
+    <div class="instance-banner"><div><div class="eyebrow">HeadlessMC instance</div><strong id="overview-state">Checking status…</strong><p id="sub">Checking the Minecraft runtime.</p></div><img src="/instance-art.svg" alt=""></div>
+    <section class="overview-instruments" id="overview-instruments" aria-label="Instance and draft activity" data-drafts-only>
+      <div class="instrument-strip">
+        <div><h3>Game session</h3><strong id="widget-connection">Not reported</strong><p id="widget-running-version">No launcher version recorded.</p></div>
+        <div><h3>Selected profile draft</h3><strong id="widget-draft">Not loaded</strong><p id="widget-draft-detail">No draft workspace reading.</p></div>
+        <div><h3>Draft library</h3><strong id="widget-counts">Not loaded</strong><p id="widget-count-detail">No draft workspace reading.</p></div>
+      </div>
+      <div class="overview-activity"><h3>Recent mods, profiles &amp; configs</h3><div id="widget-activity"><p class="sub">Waiting for the draft workspace.</p></div></div>
+    </section>
+    <div class="stage-overview" data-stage-only><p>This workspace does not connect to Minecraft or use Microsoft accounts. Review approved bundles before importing them into a separate game.</p><button class="btn" type="button" id="overview-config"><svg aria-hidden="true"><use href="/console-icons.svg#file-sliders"/></svg>Manage config</button></div>
+    <div class="card glass xp-display" id="xp-widget" data-live-nav hidden><h2>XP</h2><p class="sub">XP unavailable. This instance does not report an XP reading.</p></div>
+    <div id="live-overview" data-live-nav>
+    <div class="card glass session wide" id="session-card" style="margin-bottom:16px" hidden>
+      <h2 id="session-h">Microsoft accounts</h2>
+      <p class="sub" id="session-p"></p>
+      <div id="code-box" hidden>
+        <div class="code" id="login-code">--------</div>
+        <div class="sub">Open <a id="login-link" href="#" target="_blank" rel="noopener"></a> and enter the code with the Microsoft account the bot uses.</div>
+      </div>
+      <div class="steps">
+        <button class="btn primary" id="relogin-btn">Sign in again</button>
+        <button class="btn" id="account-add" hidden>Add account</button>
+        <button class="btn" id="copy-btn" hidden>Copy code</button>
+        <button class="btn" id="relogin-cancel" hidden>Cancel</button>
+      </div>
+      <div class="row account-picker" id="account-picker" hidden>
+        <div class="field grow"><label for="account-select">Saved profiles</label><select id="account-select"></select></div>
+        <button class="btn" id="account-switch">Switch</button>
+        <button class="btn danger" id="account-remove">Remove</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card glass">
+        <h2>Server</h2>
+        <form id="connect-form" class="row">
+          <div class="field grow"><label>HOST</label><input type="text" id="host" placeholder="play.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <div class="field" style="width:96px"><label>PORT</label><input type="number" id="port" value="25565" inputmode="numeric"></div>
+          <button class="btn primary" id="join-btn" type="submit" disabled>Join</button>
+        </form>
+        <div class="recent" id="recent"></div>
+        <div style="margin-top:14px"><button class="btn danger" id="disconnect-btn">Disconnect</button></div>
+      </section>
+
+      <section class="card glass">
+        <h2>AFK scripts</h2>
+        <div class="scripts" id="scripts"><p class="sub">Loading</p></div>
+        <div class="script" id="donut-money" hidden>
+          <div class="t"><b>Money</b><span id="donut-money-note">No current scoreboard reading.</span></div>
+          <strong id="donut-amount"></strong>
+        </div>
+      </section>
+    </div>
+    <section class="card glass camera" aria-labelledby="camera-heading">
+      <h2 id="camera-heading">Camera</h2>
+      <p class="sub">Latest in-game screenshot, updated every minute.</p>
+      <img id="camera-frame" alt="Latest Minecraft game view" hidden>
+      <p class="sub" id="camera-state" role="status">Waiting for camera status.</p>
+    </section>
+    <details class="card glass library" id="library">
+      <summary>Script library</summary>
+      <p class="sub">View installed dashboard scripts or edit a draft. Drafts are stored separately and never run from here.</p>
+      <div class="library-cols">
+        <div>
+          <h3>Installed</h3><div class="library-list" id="library-installed"></div>
+          <h3>Drafts</h3><div class="library-list" id="library-drafts"></div>
+          <button class="btn" id="library-new" type="button">New draft</button>
+        </div>
+        <form id="library-form" autocomplete="off">
+          <label class="field" for="library-name">Filename</label>
+          <input type="text" id="library-name" required maxlength="43" placeholder="example.py" autocapitalize="off" spellcheck="false">
+          <label class="field" for="library-source">Python source</label>
+          <textarea id="library-source" rows="12" spellcheck="false" autocapitalize="off" wrap="off" required></textarea>
+          <div class="library-actions">
+            <button class="btn primary" type="submit" id="library-save">Save draft</button>
+            <button class="btn" type="button" id="library-copy" hidden>Edit a copy</button>
+            <button class="btn danger" type="button" id="library-delete" hidden>Delete draft</button>
+            <label class="btn" id="library-open-label" for="library-open">Open .py file</label>
+            <input class="library-file" type="file" accept=".py,text/x-python" id="library-open">
+          </div>
+          <p class="sub" role="status" id="library-status">Choose a script or start a draft.</p>
+        </form>
+      </div>
+    </details>
+  </div>
+
+  </div>
+  <div class="pane" id="pane-control">
+    <div class="page-head"><div><h2>Control</h2><p>Send controls and see current player telemetry.</p></div></div>
+    <div class="grid">
+      <section class="card glass">
+        <h2>Chat</h2>
+        <form id="chat-form" class="row" style="flex-wrap:nowrap;align-items:center">
+          <input type="text" id="msg" placeholder="Message the server" maxlength="256" autocomplete="off">
+          <button class="btn" type="submit">Send</button>
+        </form>
+        <h2 style="margin-top:22px">Move</h2>
+        <div class="pad">
+          <span></span><button class="btn" data-dir="forward">W</button><span></span>
+          <button class="btn" data-dir="left">A</button><button class="btn" data-dir="back">S</button><button class="btn" data-dir="right">D</button>
+          <button class="btn" data-dir="jump">Jump</button><button class="btn" data-dir="sneak">Sneak</button><button class="btn" data-dir="stop">Stop</button>
+        </div>
+        <div class="row" style="margin-top:16px">
+          <div class="field grow"><label>YAW</label><input type="number" id="yaw" step="any" value="0"></div>
+          <div class="field grow"><label>PITCH</label><input type="number" id="pitch" step="any" value="0"></div>
+          <button class="btn" id="look-btn">Look</button>
+        </div>
+      </section>
+      <section class="card glass">
+        <h2>Player</h2>
+        <p class="sub" id="telemetry-placeholder">No data yet. Join a world with the telemetry script running.</p>
+        <div id="telemetry-data" hidden>
+          <div class="metrics">
+            <div class="m"><span>X</span><b id="t-x">-</b></div><div class="m"><span>Y</span><b id="t-y">-</b></div><div class="m"><span>Z</span><b id="t-z">-</b></div>
+            <div class="m"><span>Yaw</span><b id="t-yaw">-</b></div><div class="m"><span>Pitch</span><b id="t-pitch">-</b></div><div class="m"><span>Health</span><b id="t-health">-</b></div>
+          </div>
+          <div class="inv" id="inv"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="pane" id="pane-logs">
+    <div class="page-head"><div><h2>Logs</h2><p>Output from the current Minecraft session.</p></div></div>
+    <section class="card glass">
+      <h2>Minecraft logs</h2>
+      <p class="sub">Current session · latest 20 lines</p>
+      <pre class="logs session-log" id="logbox" aria-label="Minecraft session logs" tabindex="0">Waiting for Minecraft session logs.</pre>
+    </section>
+  </div>
+  <section class="pane" id="pane-mods" aria-labelledby="mods-title">
+    <div class="page-head"><div><h2 id="mods-title">Mods &amp; profiles</h2><p id="mods-desc">Stage JARs and approve an exact bundle for a separate game instance.</p></div><div class="head-actions"><button class="btn" id="admin-review" data-stage-only type="button">Review bundle</button><button class="btn primary" id="admin-upload-open" type="button"><svg><use href="/console-icons.svg#upload"/></svg>Upload JAR</button></div><input class="library-file" id="admin-upload" type="file" accept=".jar" tabindex="-1" aria-label="Fabric JAR"></div>
+    <div class="draft-version" data-drafts-only><label for="mods-version">Editing Minecraft</label><select id="mods-version" class="draft-version-select"><option>26.3</option><option>1.21.11</option></select><span>Does not switch the running game.</span></div>
+    <p class="admin-feedback" id="mods-feedback" role="status" hidden></p>
+    <div class="launch-band">
+      <div class="launch-mark" aria-hidden="true"><svg><use href="/console-icons.svg#layers"/></svg></div>
+      <div class="launch-copy"><div id="launch-label" class="eyebrow">Selected draft</div><strong id="launch-profile">Loading profiles…</strong><p id="launch-description">Looking up the draft selection.</p></div>
+      <span id="approved-bundle" class="mono-note" hidden></span><div class="launch-actions"><span class="tag" id="admin-version" hidden></span><button class="btn" id="admin-baseline" type="button" hidden>Use baseline</button></div>
+    </div>
+    <div class="admin-split">
+      <section class="workbox profiles-box" aria-labelledby="profiles-heading">
+        <div class="work-head"><div><h3 id="profiles-heading">Mod profiles</h3><p>Named sets for this instance</p></div><button class="icon-button" id="profile-create" type="button" title="New profile" aria-label="New profile"><svg><use href="/console-icons.svg#plus"/></svg></button></div>
+        <div class="profiles-list" id="admin-profiles"><p class="empty-row">Loading profiles…</p></div>
+      </section>
+      <section class="workbox library-box" aria-labelledby="mods-library-title">
+        <div class="work-head"><div><h3 id="mods-library-title">Mod library <small id="mod-count"></small></h3><p id="mod-library-desc">Uploads are inert until separately approved for an isolated runner.</p></div></div>
+        <div class="library-bar">
+          <div class="admin-tabs" aria-label="Library filter"><button type="button" data-library="uploads" aria-pressed="true">Uploads</button><button type="button" data-library="pinned" aria-pressed="false">Locked</button><button type="button" data-library="archive" aria-pressed="false">Archived</button></div>
+          <label class="find-field"><svg aria-hidden="true"><use href="/console-icons.svg#search"/></svg><input type="search" id="admin-mod-filter" placeholder="Find mods…" aria-label="Find mods"></label>
+        </div>
+        <div class="mod-table" id="admin-mod-list"><p class="empty-row">Loading archives…</p></div>
+      </section>
+    </div>
+  </section>
+  <section class="pane" id="pane-config" aria-labelledby="config-title">
+    <div class="page-head"><div><h2 id="config-title">Game config</h2><p id="config-desc">Edit enrolled copies of game and mod configs. Changes stay in this workspace until approved.</p></div><button class="btn" id="admin-config-refresh" type="button"><svg><use href="/console-icons.svg#rotate-ccw"/></svg>Refresh files</button></div>
+    <div class="draft-version" data-drafts-only><label for="config-version">Editing Minecraft</label><select id="config-version" class="draft-version-select"><option>26.3</option><option>1.21.11</option></select><span>Does not switch the running game.</span></div>
+    <p class="admin-feedback" id="config-feedback" role="status" hidden></p>
+    <div class="admin-split config-split">
+      <section class="workbox files-box" aria-labelledby="config-files-heading">
+        <div class="work-head"><div><h3 id="config-files-heading">Files</h3><p>Enrolled files only</p></div><button id="config-file-toggle" class="btn" type="button" aria-controls="config-file-choices" aria-expanded="true">Hide files</button></div>
+        <div id="config-file-choices"><div class="file-filter"><label class="find-field"><svg aria-hidden="true"><use href="/console-icons.svg#search"/></svg><input type="search" id="admin-config-filter" placeholder="Find files…" aria-label="Find config files"></label></div>
+        <div id="admin-config-list"><p class="empty-row">Loading configs…</p></div></div>
+      </section>
+      <section class="workbox editor-box" aria-label="Config editor">
+        <div class="work-head editor-head"><div><h3 id="editor-file">No file selected</h3><p id="editor-path">Choose a file to open the editor.</p></div><span class="tag" id="editor-state" hidden></span></div>
+        <form id="admin-config-form" hidden>
+          <label for="admin-config-source" class="sr-only">Config text</label><textarea id="admin-config-source" rows="15" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <details class="protected-options" id="admin-protected" hidden><summary>Startup-managed options</summary><p>The instance keeps these values fixed for the headless runtime.</p><p id="admin-protected-keys"></p></details>
+          <div class="editor-actions"><div class="editor-undo"><button class="btn" id="config-restore" type="button" hidden>Restore previous</button><button class="btn" id="config-discard" type="button" hidden>Discard draft</button></div><button class="btn primary" id="config-save" type="submit">Save draft</button></div>
+        </form>
+        <p id="config-empty" class="empty-row editor-empty">Pick <code>options.txt</code> or a mod’s JSON, TOML, or properties file.</p>
+      </section>
+    </div>
+  </section>
+  <section class="pane" id="pane-scripts" aria-labelledby="scripts-title">
+    <div class="page-head"><div><h2 id="scripts-title">MineScript drafts</h2><p>Upload, edit, and keep revisions of .py files without running them.</p></div></div>
+    <div class="draft-version"><label for="scripts-version">Editing Minecraft</label><select id="scripts-version" class="draft-version-select"><option>26.3</option><option>1.21.11</option></select><span>Does not switch the running game.</span></div>
+    <p class="admin-feedback" id="script-draft-feedback" role="status" hidden></p>
+    <div class="admin-split config-split">
+      <section class="workbox files-box"><div class="work-head"><div><h3>Saved profile</h3><p>Each version has its own drafts</p></div></div>
+        <div class="draft-script-picker"><label for="script-draft-profile">Choose a profile</label><select id="script-draft-profile"></select><button type="button" class="btn" id="script-draft-profiles">Manage profiles</button></div>
+        <div id="script-draft-list"></div>
+      </section>
+      <section class="workbox editor-box" aria-label="MineScript draft editor"><div class="work-head editor-head"><div><h3 id="script-draft-title">No script selected</h3><p>Saved drafts never touch the game’s script folder.</p></div><button type="button" class="btn" id="script-draft-new" disabled>New draft</button></div>
+        <p class="empty-row editor-empty" id="script-draft-empty">Choose a saved draft profile first. The existing AFK setup stays separate and does not need to be copied.</p>
+        <form id="script-draft-form" hidden>
+          <div class="draft-script-picker"><label for="script-draft-name">Filename</label><input id="script-draft-name" type="text" maxlength="43" placeholder="example.py" required spellcheck="false" autocapitalize="off"><button type="button" class="btn" id="script-draft-upload">Load .py file</button><input class="library-file" id="script-draft-file" type="file" accept=".py,text/x-python" tabindex="-1" aria-label="Load script file"></div>
+          <label class="sr-only" for="script-draft-source">Script text</label><textarea id="script-draft-source" rows="14" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" required></textarea>
+          <div class="editor-actions"><div class="editor-undo"><label for="script-draft-revision" id="script-draft-revision-label" hidden>Previous revision</label><select id="script-draft-revision" hidden></select><button type="button" class="btn" id="script-draft-restore" hidden>Restore</button><button type="button" class="btn" id="script-draft-remove" hidden>Delete draft</button></div><button type="submit" class="btn primary" id="script-draft-save">Save draft</button></div>
+        </form>
+      </section>
+    </div>
+  </section>
+  <section class="pane" id="pane-settings" aria-labelledby="settings-title">
+    <div class="page-head"><div><h2 id="settings-title">Display settings</h2><p>Show or hide dashboard widgets. These choices don’t change the game.</p></div></div>
+    <section class="workbox"><div class="work-head"><div><h3>Game widgets</h3><p>Saved on this browser</p></div></div>
+      <label class="display-option"><span><strong>Show DonutSMP money</strong><small>Shows a balance only when a fresh scoreboard reading is available.</small></span><input type="checkbox" id="show-donut-money" role="switch"></label>
+      <label class="display-option"><span><strong>Show overview widgets</strong><small>Session, draft library, and recent mod, profile, and config changes on Overview.</small></span><input type="checkbox" id="show-overview-widgets" role="switch"></label>
+      <label class="display-option"><span><strong>Show XP</strong><small>XP is unavailable in the current telemetry source.</small></span><input type="checkbox" id="show-xp" role="switch"></label>
+    </section>
+  </section>
+    <footer class="mobile-credit"><a href="https://goattech.us/" target="_blank" rel="noopener">GoatTech<svg aria-hidden="true"><use href="/console-icons.svg#arrow-up-right"/></svg></a></footer>
+    </div>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Dashboard" hidden>
+<button type="button" data-pane="home" class="on"><svg aria-hidden="true"><use href="/console-icons.svg#layout-dashboard"/></svg><span>Overview</span></button>
+<button type="button" data-pane="control" data-live-nav><svg aria-hidden="true"><use href="/console-icons.svg#gamepad-2"/></svg><span>Control</span></button>
+<button type="button" data-pane="logs" data-live-nav><svg aria-hidden="true"><use href="/console-icons.svg#terminal"/></svg><span>Logs</span></button>
+<button type="button" data-pane="mods" data-admin-nav><svg aria-hidden="true"><use href="/console-icons.svg#package-open"/></svg><span>Mods</span></button>
+<button type="button" data-pane="config" data-admin-nav><svg aria-hidden="true"><use href="/console-icons.svg#file-sliders"/></svg><span>Config</span></button><button type="button" data-pane="scripts" data-admin-nav data-drafts-only><svg aria-hidden="true"><use href="/console-icons.svg#file-code-2"/></svg><span>Scripts</span></button>
+</nav>
+<dialog id="profile-dialog" class="admin-dialog" aria-labelledby="profile-dialog-title">
+  <form id="profile-form">
+    <div class="dialog-head"><div><h2 id="profile-dialog-title">New mod profile</h2><p>Save a set without changing the approved bundle.</p></div><button class="icon-button" type="button" data-close="profile-dialog" aria-label="Close"><svg><use href="/console-icons.svg#x"/></svg></button></div>
+    <div class="dialog-body"><label for="profile-name">Profile name</label><input type="text" maxlength="60" id="profile-name" required autocomplete="off"><fieldset><legend>Include uploaded mods</legend><div id="profile-options" class="profile-options"></div></fieldset><p class="admin-feedback" id="profile-feedback" role="status" hidden></p></div>
+    <div class="dialog-foot"><button class="btn" id="profile-delete" type="button" style="margin-right:auto" hidden>Remove profile</button><button class="btn" type="button" data-close="profile-dialog">Cancel</button><button class="btn primary" id="profile-save" type="submit">Save profile</button></div>
+  </form>
+</dialog>
+<dialog id="admin-confirm" class="admin-dialog small-dialog" aria-labelledby="confirm-title">
+  <form method="dialog"><div class="dialog-head"><div><h2 id="confirm-title"></h2><p id="confirm-desc"></p></div></div><div class="dialog-foot"><button class="btn" value="cancel" autofocus>Cancel</button><button class="btn primary" id="confirm-submit" value="confirm">Continue</button></div></form>
+</dialog>
+<dialog id="approval-dialog" class="admin-dialog" aria-labelledby="approval-title">
+  <form id="approval-form">
+    <div class="dialog-head"><div><h2 id="approval-title">Approve isolated bundle</h2><p>Check these exact files. Approval publishes a private bundle; it does not restart or change the current session.</p></div><button class="icon-button" type="button" data-close="approval-dialog" aria-label="Close"><svg><use href="/console-icons.svg#x"/></svg></button></div>
+    <div class="dialog-body"><div id="approval-preview"></div><p class="approval-note">Only approve JARs you trust. Mods run as code on the separate runner.</p><label for="approval-password">Dashboard password</label><input id="approval-password" type="password" autocomplete="current-password" required maxlength="256"><p class="admin-feedback" id="approval-feedback" role="status" hidden></p></div>
+    <div class="dialog-foot"><button class="btn" type="button" data-close="approval-dialog">Cancel</button><button class="btn primary" id="approval-submit" type="submit">Approve bundle</button></div>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function toast(msg, ok) { const t = $('toast'); t.textContent = msg; t.classList.toggle('ok', !!ok); t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2800); }
+
+// ---- auth gate ----
+let authed = false, started = false, configured = true, staging = null, drafts = false, instanceVersion = '';
+function showGate() { authed = false; $('gate').hidden = false; $('app').hidden = true; $('tabbar').hidden = true; document.dispatchEvent(new Event('mch:lock')); setTimeout(() => $('gate-pw').focus(), 50); }
+function hideGate() { authed = true; $('gate').hidden = true; $('app').hidden = false; $('tabbar').hidden = false; startApp(); document.dispatchEvent(new Event('mch:login')); }
+$('gate-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('gate-btn'), err = $('gate-err'); err.textContent = ''; btn.disabled = true;
+  try {
+    const r = await fetch(configured ? '/api/login' : '/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('gate-pw').value }) });
+    if (r.ok) { $('gate-pw').value = ''; if (!configured) { configured = true; $('gate-btn').textContent = 'Log in'; $('gate-pw').placeholder = 'Password'; $('gate-pw').autocomplete = 'current-password'; err.textContent = 'Password saved. Log in to continue.'; } else hideGate(); btn.disabled = false; return; }
+    const d = await r.json().catch(() => ({}));
+    err.textContent = r.status === 429 ? 'Too many tries. Wait ' + Math.ceil((d.retry_after_sec || 900) / 60) + ' min.' : !configured ? (d.error || 'Could not save password') : 'Wrong password';
+  } catch { err.textContent = 'Could not reach the server'; }
+  btn.disabled = false; $('gate-pw').value = ''; $('gate-pw').focus();
+});
+async function apiFetch(url, opts) { const r = await fetch(url, opts); if (r.status === 401 && authed) showGate(); return r; }
+async function post(url, body) {
+  const r = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  let d = {}; try { d = await r.json(); } catch {}
+  if (!r.ok) throw new Error(r.status === 401 ? 'Log in first' : (d.error || d.message || 'HTTP ' + r.status));
+  return d;
+}
+
+// ---- panes ----
+function setPane(p) {
+  if (!$('pane-' + p) || (staging === false && !drafts && ['mods','config','scripts','settings'].includes(p)) || (staging && ['scripts','settings'].includes(p)) || (staging === true && ['control','logs'].includes(p))) p = 'home';
+  document.querySelectorAll('.pane').forEach((x) => x.classList.toggle('cur', x.id === 'pane-' + p));
+  document.querySelectorAll('[data-pane]').forEach(b => {
+    const active = b.dataset.pane === p;
+    b.classList.toggle('on', active);
+    if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $('crumb-pane').textContent = {home:'Overview',control:'Control',logs:'Logs',mods:'Mods & profiles',config:'Game config',scripts:'MineScript drafts',settings:'Display settings'}[p];
+  document.dispatchEvent(new CustomEvent('mch:pane', { detail: p }));
+  try { localStorage.setItem('mch-pane', p); } catch {}
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('[data-pane]').forEach((b) => b.onclick = () => setPane(b.dataset.pane));
+try { setPane(localStorage.getItem('mch-pane') || 'home'); } catch { setPane('home'); }
+$('overview-mods').onclick = () => setPane('mods');
+$('overview-config').onclick = () => setPane('config');
+$('display-settings').onclick = () => setPane('settings');
+
+// ---- last servers (localStorage) ----
+const LS_RECENT = 'mch-servers';
+function recent() { try { return JSON.parse(localStorage.getItem(LS_RECENT)) || []; } catch { return []; } }
+function saveServer(host, port) {
+  const key = host + ':' + port;
+  const list = [key, ...recent().filter((x) => x !== key)].slice(0, 5);
+  try { localStorage.setItem(LS_RECENT, JSON.stringify(list)); } catch {}
+  drawRecent();
+}
+function drawRecent() {
+  const list = recent();
+  $('recent').innerHTML = list.map((k) => `<button type="button" data-k="${esc(k)}">${esc(k)}</button>`).join('');
+  $('recent').querySelectorAll('button').forEach((b) => b.onclick = () => fillServer(b.dataset.k));
+}
+function fillServer(k) { const i = k.lastIndexOf(':'); $('host').value = k.slice(0, i); $('port').value = k.slice(i + 1); }
+drawRecent();
+if (recent()[0]) fillServer(recent()[0]);
+
+// ---- status + session ----
+let ses = null, gameState = null;
+async function pollStatus() {
+  let d; try { const r = await apiFetch('/api/status'); if (!r.ok) throw new Error('status unavailable'); d = await r.json(); } catch { $('widget-connection').textContent = 'Status unavailable'; $('widget-running-version').textContent = 'No current launcher status.'; return; }
+  const p = $('status-pill'), t = p.querySelector('span');
+  if (d.workspace === 'staging') { t.textContent = 'Staging only'; p.className = 'pill'; $('overview-state').textContent = 'Isolated workspace'; $('sub').textContent = 'Fabric · Minecraft ' + d.version; return; }
+  if (ses && (ses.invalid || ses.relogin.state === 'waiting')) { t.textContent = 'Sign-in needed'; p.className = 'pill warn'; }
+  else if (ses?.starting) { t.textContent = 'Starting client'; p.className = 'pill warn'; }
+  else if (d.loginPending) { t.textContent = 'Sign-in needed'; p.className = 'pill warn'; }
+  else if (d.running) { t.textContent = 'Running'; p.className = 'pill ok'; }
+  else { t.textContent = 'Stopped'; p.className = 'pill bad'; }
+  $('widget-connection').textContent = gameState === 'in-world' && d.running ? 'In a world' : gameState === 'menu' && d.running ? 'Main menu' : t.textContent;
+  $('widget-running-version').textContent = d.versionSource === 'entrypoint-launch-file' ? 'Last requested: ' + d.version : 'No launcher version recorded.';
+  $('overview-state').textContent = t.textContent;
+  $('sub').textContent = d.versionSource === 'entrypoint-launch-file' ? 'Last requested: ' + d.version : 'No launcher version recorded.';
+}
+let accountPollId = 0;
+async function pollSession() {
+  const id = ++accountPollId;
+  let next;
+  try { const r = await apiFetch('/api/session'); if (!r.ok) return; next = await r.json(); } catch { return; }
+  if (id !== accountPollId) return;
+  ses = next;
+  const st = ses.relogin.state, card = $('session-card'), select = $('account-select');
+  const waiting = st === 'waiting', trouble = ses.invalid || !ses.ready;
+  card.hidden = false;
+  $('join-btn').disabled = !ses.canJoin;
+  card.classList.toggle('bad', trouble);
+  card.classList.toggle('warn', !trouble && (waiting || ses.refreshDelayed));
+  const h = $('session-h'), p = $('session-p');
+  $('code-box').hidden = !(waiting && ses.code);
+  $('copy-btn').hidden = $('code-box').hidden;
+  $('relogin-cancel').hidden = !waiting;
+  $('relogin-btn').hidden = !ses.ready || waiting || st === 'cancelling';
+  $('relogin-btn').textContent = ses.loginDone ? 'Sign in again' : 'Sign in with Microsoft';
+  $('account-add').hidden = !ses.loginDone || waiting || st === 'cancelling' || !ses.ready;
+  $('account-picker').hidden = ses.profiles.length === 0 || waiting || st === 'cancelling';
+  const locked = ses.busy || !ses.parked || !ses.ready;
+  $('relogin-btn').disabled = locked;
+  $('account-add').disabled = locked;
+  const profileKey = JSON.stringify([ses.profiles, ses.active]);
+  if (select.dataset.profiles !== profileKey) {
+    const picked = select.value;
+    const changed = select.dataset.active !== (ses.active || '');
+    select.dataset.profiles = profileKey;
+    select.dataset.active = ses.active || '';
+    select.replaceChildren(...ses.profiles.map(profile => {
+      const note = profile.id === ses.active ? ' (active)' : '';
+      const expired = profile.needsSignIn ? ' (sign in again)' : '';
+      return new Option(profile.name + note + expired, profile.id);
+    }));
+    if (!changed && ses.profiles.some(profile => profile.id === picked)) select.value = picked;
+    else if (ses.active) select.value = ses.active;
+  }
+  updateAccountButtons();
+  const selected = ses.profiles.find(profile => profile.id === ses.active)?.name;
+  h.textContent = 'Microsoft accounts';
+  if (!ses.ready) p.textContent = 'Account storage is unavailable. Check the dashboard logs.';
+  else if (waiting) {
+    h.textContent = 'Sign in with Microsoft';
+    p.textContent = ses.code ? 'Use this one-time code to authorize your Minecraft account.' : 'Requesting a code from Microsoft...';
+    if (ses.code) { $('login-code').textContent = ses.code.code; $('login-link').href = ses.code.fullUrl; $('login-link').textContent = ses.code.url; }
+  } else if (st === 'cancelling') p.textContent = 'Cancelling sign-in...';
+  else if (st === 'failed') p.textContent = ses.relogin.error || 'Sign-in did not finish. Try again.';
+  else if (ses.invalid) p.textContent = `Microsoft no longer accepts the saved session for ${selected}. Sign in again to use this account.`;
+  else if (ses.refreshDelayed) p.textContent = `Microsoft session refresh is delayed for ${selected}. The dashboard will retry when the client is parked.`;
+  else if (ses.starting) p.textContent = `Starting the client with ${selected}. It will stay at the main menu.`;
+  else if (!selected) p.textContent = 'Sign in to use your Minecraft Java profile.';
+  else if (!ses.parked) p.textContent = `Active: ${selected}. Disconnect before changing accounts.`;
+  else p.textContent = `Active: ${selected}`;
+  if (!waiting) {
+    $('login-code').textContent = '--------';
+    $('login-link').removeAttribute('href');
+    $('login-link').textContent = '';
+  }
+}
+function updateAccountButtons() {
+  const selected = $('account-select').value;
+  const locked = !ses || ses.busy || !ses.parked || !ses.ready;
+  $('account-switch').disabled = locked || !selected || selected === ses.active;
+  $('account-remove').disabled = locked || !selected || (selected === ses.active && ses.profiles.length > 1);
+  $('account-remove').title = selected === ses?.active && ses.profiles.length > 1 ? 'Switch to another account first' : '';
+}
+$('account-select').onchange = updateAccountButtons;
+async function accountAction(button, route, body = {}) {
+  $(button).disabled = true;
+  try { await post(route, body); } catch (e) { toast(e.message); }
+  finally { $(button).disabled = false; await pollSession(); }
+}
+$('relogin-btn').onclick = () => accountAction('relogin-btn', '/api/relogin');
+$('relogin-cancel').onclick = () => accountAction('relogin-cancel', '/api/relogin/cancel');
+$('account-add').onclick = () => accountAction('account-add', '/api/accounts/add');
+$('account-switch').onclick = () => accountAction('account-switch', '/api/accounts/switch', { id: $('account-select').value });
+$('account-remove').onclick = () => {
+  const id = $('account-select').value, name = $('account-select').selectedOptions[0]?.textContent;
+  if (id && confirm(`Remove ${name} from this dashboard? You can add the account again later.`)) {
+    accountAction('account-remove', '/api/accounts/remove', { id });
+  }
+};
+$('copy-btn').onclick = () => { const c = $('login-code').textContent; if (navigator.clipboard) navigator.clipboard.writeText(c).then(() => toast('Copied', true)).catch(() => toast('Copy failed')); };
+
+// ---- actions ----
+function busy(id, fn, okMsg) { $(id).onclick = async () => { const b = $(id); b.disabled = true; try { await fn(); if (okMsg) toast(okMsg, true); } catch (e) { toast(e.message); } b.disabled = false; }; }
+$('connect-form').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!ses?.canJoin) return toast('Wait for the selected Minecraft account to be ready');
+  const host = $('host').value.trim(), port = Number($('port').value) || 25565;
+  if (!host) return toast('Enter a host');
+  try { await post('/api/connect', { host, port }); saveServer(host, port); toast('Joining ' + host, true); } catch (err) { toast(err.message); }
+};
+busy('disconnect-btn', () => post('/api/disconnect'), 'Disconnected');
+document.querySelectorAll('[data-dir]').forEach((b) => b.onclick = () => post('/api/move', { dir: b.dataset.dir }).catch((e) => toast(e.message)));
+busy('look-btn', () => post('/api/move', { yaw: Number($('yaw').value) || 0, pitch: Number($('pitch').value) || 0 }), 'Looking');
+$('chat-form').onsubmit = async (e) => { e.preventDefault(); const m = $('msg').value.trim(); if (!m) return; try { await post('/api/chat', { msg: m }); $('msg').value = ''; toast('Sent', true); } catch (err) { toast(err.message); } };
+
+// ---- scripts ----
+let donutBalance = null, donutAfkSelected = false;
+const preferencesKey = 'mch-widget-preferences-v1';
+function displayPrefs() { try { return JSON.parse(localStorage.getItem(preferencesKey)) || {}; } catch { return {}; } }
+let widgets = displayPrefs();
+function renderDonutBalance() {
+  const show = widgets.money === true || (widgets.money !== false && donutAfkSelected);
+  $('donut-money').hidden = !show;
+  $('donut-amount').textContent = show && donutBalance ? donutBalance : '';
+  $('donut-money-note').hidden = !!donutBalance;
+  $('xp-widget').hidden = widgets.xp !== true;
+  $('overview-instruments').hidden = widgets.overview === false;
+}
+$('show-donut-money').checked = widgets.money !== false;
+$('show-xp').checked = widgets.xp === true;
+$('show-overview-widgets').checked = widgets.overview !== false;
+for (const [control, field] of [['show-donut-money','money'],['show-xp','xp'],['show-overview-widgets','overview']]) $(control).onchange = () => {
+  widgets = { ...widgets, [field]: $(control).checked };
+  try { localStorage.setItem(preferencesKey, JSON.stringify(widgets)); } catch {}
+  renderDonutBalance();
+};
+renderDonutBalance();
+
+async function pollScripts() {
+  const unavailable = () => { gameState = null; donutAfkSelected = false; renderDonutBalance(); };
+  let d; try { const r = await apiFetch('/api/scripts'); if (!r.ok) return unavailable(); d = await r.json(); if (!Array.isArray(d.scripts)) return unavailable(); } catch { return unavailable(); }
+  gameState = ['in-world','menu'].includes(d.game) ? d.game : null;
+  donutAfkSelected = d.scripts.some((s) => s.name === 'afk' && s.desired === true);
+  renderDonutBalance();
+  const state = (s) => s.observed === 'running' ? 'running' : (!s.desired ? '' : (s.observedReason === 'not-joined' || s.observedReason === 'game-stopped') ? 'on, waiting for a join' : 'on, not confirmed running');
+  $('scripts').innerHTML = d.scripts.map((s) => `<div class="script"><div class="t"><b>${esc(s.title)}</b><span>${esc(s.desc)}${state(s) ? ' <em>' + esc(state(s)) + '</em>' : ''}</span></div><button class="tog ${s.desired ? 'on' : ''}" data-s="${esc(s.name)}" data-on="${s.desired ? 1 : 0}" ${s.installed ? '' : 'disabled title="Not installed"'} aria-label="${esc(s.title)}"></button></div>`).join('');
+  $('scripts').querySelectorAll('.tog').forEach((b) => b.onclick = async () => {
+    const on = b.dataset.on === '1'; b.disabled = true;
+    try { await post('/api/script', { name: b.dataset.s, action: on ? 'stop' : 'start' }); toast(on ? 'Stopped, disconnecting' : 'Started, rejoining', true); } catch (e) { toast(e.message); }
+    pollScripts();
+  });
+}
+
+// ---- inert script library ----
+const libraryPath = '/api/script-library';
+let librarySelection = null;
+let librarySaved = { name: '', source: '' };
+const libraryStatus = (text) => { $('library-status').textContent = text; };
+const libraryDirty = () => $('library-name').value !== librarySaved.name || $('library-source').value !== librarySaved.source;
+function libraryCanSwitch() { return !libraryDirty() || window.confirm('Discard unsaved changes?'); }
+function renderLibraryFile(kind, name, source, revision = null) {
+  librarySelection = kind ? { kind, name, revision } : null;
+  $('library-name').value = name;
+  $('library-source').value = source;
+  librarySaved = { name, source };
+  $('library-name').readOnly = !!kind;
+  $('library-source').readOnly = kind === 'installed';
+  $('library-save').hidden = kind === 'installed';
+  $('library-copy').hidden = kind !== 'installed';
+  $('library-delete').hidden = kind !== 'drafts';
+  $('library-open-label').hidden = !!kind;
+  $('library-open').disabled = !!kind;
+}
+async function libraryRequest(path, method, body) {
+  const r = await apiFetch(libraryPath + path, {
+    method, cache: 'no-store',
+    headers: { 'X-MC-Script-Library': '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  if (r.status === 204) return {};
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'The script library is unavailable');
+  return data;
+}
+async function refreshLibrary() {
+  try {
+    const files = await libraryRequest('');
+    for (const kind of ['installed', 'drafts']) {
+      const list = $('library-' + kind);
+      list.replaceChildren();
+      for (const name of files[kind]) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn'; b.textContent = name;
+        b.onclick = async () => {
+          if (!libraryCanSwitch()) return;
+          try {
+            const result = await libraryRequest('/' + kind + '/' + encodeURIComponent(name));
+            renderLibraryFile(kind, result.name, result.source, result.revision);
+            libraryStatus(kind === 'installed' ? 'Installed script, read-only. Use Edit a copy to make a draft.' : 'Draft only. Saving does not change the client.');
+          } catch (e) { libraryStatus(e.message); }
+        };
+        list.append(b);
+      }
+      if (!files[kind].length) {
+        const empty = document.createElement('p'); empty.className = 'sub'; empty.textContent = `No ${kind === 'drafts' ? 'drafts' : 'dashboard scripts'} yet.`; list.append(empty);
+      }
+    }
+  } catch (e) { libraryStatus(e.message); }
+}
+$('library').addEventListener('toggle', () => { if ($('library').open) refreshLibrary(); });
+$('library-new').onclick = () => {
+  if (!libraryCanSwitch()) return;
+  renderLibraryFile(null, '', ''); libraryStatus('New draft. Paste Python or open a .py file.'); $('library-name').focus();
+};
+$('library-copy').onclick = () => {
+  if (librarySelection?.kind !== 'installed') return;
+  const name = librarySelection.name.replace(/\.py$/, '_draft.py');
+  const source = $('library-source').value;
+  renderLibraryFile(null, name, source);
+  librarySaved = { name: '', source: '' };
+  libraryStatus('Editing a copy. Saving leaves the installed script unchanged.');
+  $('library-source').focus();
+};
+$('library-open').onchange = async () => {
+  const file = $('library-open').files[0]; $('library-open').value = '';
+  if (!file || librarySelection || !libraryCanSwitch()) return;
+  if (!/^[a-z][a-z0-9_]{0,39}\.py$/.test(file.name)) return libraryStatus('Use a lowercase .py filename, with letters, digits, or underscores.');
+  if (file.size > 32768) return libraryStatus('Drafts must be 32 KiB or less.');
+  try {
+    const source = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+    renderLibraryFile(null, file.name, source); librarySaved = { name: '', source: '' };
+    libraryStatus('File opened. Review it, then save as a draft.');
+  } catch { libraryStatus('That file is not readable UTF-8 text.'); }
+};
+$('library-form').onsubmit = async (event) => {
+  event.preventDefault();
+  if (librarySelection?.kind === 'installed') return;
+  const name = $('library-name').value.trim(); const source = $('library-source').value;
+  const current = librarySelection;
+  $('library-save').disabled = true;
+  try {
+    const url = '/drafts' + (current ? '/' + encodeURIComponent(current.name) : '');
+    const d = await libraryRequest(url, current ? 'PUT' : 'POST', { name, source, revision: current?.revision });
+    const revision = d.revision || (await libraryRequest('/drafts/' + encodeURIComponent(name))).revision;
+    renderLibraryFile('drafts', name, source, revision);
+    libraryStatus('Draft saved. No client changes.'); await refreshLibrary();
+  } catch (e) { libraryStatus(e.message); }
+  finally { $('library-save').disabled = false; }
+};
+$('library-delete').onclick = async () => {
+  if (librarySelection?.kind !== 'drafts') return;
+  const {name} = librarySelection;
+  if (!window.confirm(`Delete ${name}? This only deletes the draft.`)) return;
+  try {
+    await libraryRequest('/drafts/' + encodeURIComponent(name), 'DELETE');
+    renderLibraryFile(null, '', ''); libraryStatus('Draft deleted.'); await refreshLibrary();
+  } catch (e) { libraryStatus(e.message); }
+};
+
+// ---- telemetry + logs ----
+async function pollTelemetry() {
+  const none = (msg) => { donutBalance = null; renderDonutBalance(); $('telemetry-data').hidden = true; $('telemetry-placeholder').hidden = false; $('telemetry-placeholder').textContent = msg; };
+  try {
+    const r = await apiFetch('/api/telemetry');
+    if (!r.ok) return none('Telemetry unavailable.');
+    const d = await r.json();
+    if (d.status !== 'live') return none(d.status === 'stale' ? 'Last reading is ' + d.ageSec + 's old, so it is not shown.' : d.reason === 'not-joined' ? 'Not in a world.' : d.reason === 'no-sample-since-join' ? 'Waiting for the first reading in this world.' : 'Telemetry unavailable (' + (d.reason || 'unknown') + ').');
+    donutBalance = typeof d.donut_balance === 'string' ? d.donut_balance : null; renderDonutBalance();
+    $('telemetry-placeholder').hidden = true; $('telemetry-data').hidden = false;
+    for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'health']) { const v = d[k]; $('t-' + k).textContent = typeof v === 'number' ? (Math.round(v * 10) / 10).toString() : '-'; }
+    $('inv').innerHTML = d.inventory === null ? '<div>inventory unknown</div>' : (d.inventory || []).slice(0, 12).map((i) => `<div>${esc(i.name)}<b>${esc(i.count)}</b></div>`).join('');
+  } catch { none('Telemetry unavailable.'); }
+}
+let cameraAt = null, cameraReq = 0;
+function clearCamera(message) {
+  cameraAt = null;
+  const image = $('camera-frame'); image.hidden = true; image.removeAttribute('src');
+  $('camera-state').textContent = message;
+}
+async function pollCamera() {
+  const id = ++cameraReq;
+  try {
+    const r = await apiFetch('/api/camera'); if (!r.ok) throw new Error('camera unavailable');
+    const d = await r.json(); if (id !== cameraReq || !authed) return;
+    if (d.status !== 'live' || !Number.isSafeInteger(d.capturedAt)) {
+      clearCamera(d.status === 'parked' ? 'Client parked. The camera starts when you enter a world.' : d.status === 'waiting' ? 'Waiting for an in-world frame.' : 'No frame available right now.');
+      return;
+    }
+    if (cameraAt === d.capturedAt) return;
+    const image = $('camera-frame'), src = '/api/camera/frame?v=' + d.capturedAt;
+    cameraAt = d.capturedAt;
+    image.onload = () => { if (cameraAt === d.capturedAt && authed) { image.hidden = false; $('camera-state').textContent = 'Captured at ' + new Date(d.capturedAt).toLocaleTimeString(); } };
+    image.onerror = () => { if (cameraAt === d.capturedAt) clearCamera('No frame available right now.'); };
+    image.src = src;
+  } catch { if (id === cameraReq) clearCamera('Camera unavailable.'); }
+}
+async function pollLogs() {
+  const box = $('logbox');
+  try {
+    const r = await apiFetch('/api/logs'); if (!r.ok) throw new Error('logs unavailable');
+    const d = await r.json(); if (!authed) return;
+    const text = d.game || (d.state === 'parked' ? 'No active Minecraft session.' : 'Waiting for Minecraft session logs.');
+    if (box.textContent === text) return;
+    box.textContent = text; box.scrollTop = box.scrollHeight;
+  } catch { box.textContent = 'Minecraft logs unavailable.'; }
+}
+
+function startApp() {
+  if (started) return; started = true;
+  if (staging) { pollStatus(); return; }
+  pollSession().then(pollStatus); pollScripts(); pollTelemetry(); pollLogs(); pollCamera();
+  setInterval(() => authed && pollSession().then(pollStatus), 4000);
+  setInterval(() => authed && pollTelemetry(), 3000);
+  setInterval(() => authed && pollLogs(), 5000);
+  setInterval(() => authed && pollCamera(), 5000);
+  setInterval(() => authed && pollScripts(), 10000);
+}
+fetch('/api/auth-check').then((r) => r.json()).then((d) => { configured = d.configured !== false; staging = d.workspace === 'staging'; drafts = d.workspace === 'drafts'; instanceVersion = d.gameVersion || ''; document.body.classList.toggle('staging', staging); document.body.classList.toggle('drafts', drafts); if (drafts) { $('mods-desc').textContent = 'Upload JARs and save versioned mod sets for this Minecraft version. Your running game is unchanged.'; $('mod-library-desc').textContent = 'Uploads stay in the private library. Existing mods and scripts stay where they are.'; $('config-desc').textContent = 'Edit enrolled copies of game and mod configs. Drafts do not change your running game.'; } if (staging) { $('rail-context').textContent = 'Workspace'; document.querySelector('#pane-home .page-head p').textContent = 'Prepare a mod and config bundle in a separate workspace.'; } setPane(document.querySelector('.pane.cur')?.id.slice(5) || 'home'); if (!configured) { $('gate-btn').textContent = 'Set password'; $('gate-pw').placeholder = 'New password (12+ characters)'; $('gate-pw').autocomplete = 'new-password'; } d.authed ? hideGate() : showGate(); }).catch(showGate);
+</script>
+<script src="/console.js"></script>
+</body>
+</html>
