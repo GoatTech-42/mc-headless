@@ -52,13 +52,13 @@ ENV HMC_HOME=/data \
 
 RUN mkdir -p /data/logs /app/data /app/scripts
 
-COPY package.json server.js accounts.js camera-capture.py /app/
+COPY package.json package-lock.json server.js accounts.js mod-admin.js admin-bridge.js camera-capture.py /app/
 COPY --from=microsoft-auth-build /build/headlessmc/headlessmc-launcher.jar /app/auth/headlessmc-launcher.jar
 COPY --from=microsoft-auth-build /build/classes/ /app/auth/classes/
 COPY public/ /app/public/
 COPY scripts/ /app/scripts/
 COPY mods/ /app/mods/
-RUN cd /app && npm install --production
+RUN cd /app && npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
 COPY entrypoint.sh /entrypoint.sh
 RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh

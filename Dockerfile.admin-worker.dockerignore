@@ -1,0 +1,11 @@
+**
+!Dockerfile.admin-worker
+!package.json
+!package-lock.json
+!admin-worker.js
+!admin-bridge.js
+!mod-admin.js
+!mods/
+!mods/admin-inspect.py
+!mods/admin-options.txt
+!mods/lock.json

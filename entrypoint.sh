@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+if [ "${MC_ADMIN_WORKSPACE:-}" = staging ]; then
+  printf '%s\n' 'Staging must run standalone as node server.js; the game entrypoint is disabled.' >&2
+  exit 2
+fi
 MC_GAME_VERSION="${MC_GAME_VERSION:-26.3}"
 # mc-headless entrypoint — HeadlessMC (version set by VER below, default fabric:26.3; headless) + MineScript + dashboard sidecar.
 #

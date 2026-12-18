@@ -4,6 +4,49 @@ const path = require('path');
 const express = require('express');
 const { Accounts } = require('./accounts');
 
+const staging = process.env.MC_ADMIN_WORKSPACE === 'staging';
+const adminOrigin = process.env.MC_ADMIN_ORIGIN;
+const adminGameVersion = process.env.MC_GAME_VERSION || '26.3';
+const draftBridge = !staging && ['26.3', '1.21.11'].includes(adminGameVersion) && process.env.MC_ADMIN_SOCKET ? require('./admin-bridge') : null;
+const integratedDrafts = !!draftBridge?.ownerOrigin(adminOrigin);
+const DASH_BIND = process.env.DASH_BIND || '0.0.0.0';
+function verifyStagingStartup() {
+  let origin;
+  try { origin = new URL(adminOrigin); } catch {}
+  const loopback = ['127.0.0.1', 'localhost', '[::1]'];
+  if (!['127.0.0.1', '::1'].includes(DASH_BIND) || !origin || origin.origin !== adminOrigin ||
+      (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && loopback.includes(origin.hostname))))
+    throw new Error('Staging requires an explicit loopback DASH_BIND and an exact HTTPS or loopback MC_ADMIN_ORIGIN');
+  const uid = process.geteuid?.();
+  if (!uid) throw new Error('Run staging as a dedicated non-root user');
+  const roots = ['DASH_DATA', 'HMC_HOME', 'MC_GDIR', 'MC_LOGS'].map(name => {
+    const dir = process.env[name];
+    if (!dir || !path.isAbsolute(dir) || fs.realpathSync(dir) !== dir ||
+        ['/data', '/data/.minecraft', '/data/logs', '/app/data'].includes(dir))
+      throw new Error('Staging requires explicit private real directories');
+    const info = fs.lstatSync(dir);
+    if (!info.isDirectory() || info.uid !== uid || info.mode & 0o077) throw new Error('Staging directories must be private and owned by the staging user');
+    return dir;
+  });
+  if (roots.some((r, i) => roots.some((other, j) => i !== j && (r === other || r.startsWith(other + path.sep))))) throw new Error('Staging roots must be separate');
+  for (const root of roots.slice(1)) if (fs.readdirSync(root).length) throw new Error('Staging game, log and launcher paths must be empty');
+  const [data] = roots;
+  const marker = path.join(data, '.mch-staging');
+  const stamp = 'mc-headless-staging-v1\n';
+  let fd;
+  try {
+    fd = fs.openSync(marker, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    const file = fs.fstatSync(fd);
+    if (!file.isFile() || file.nlink !== 1 || file.uid !== uid || file.mode & 0o077 || file.size !== Buffer.byteLength(stamp) || fs.readFileSync(fd, 'utf8') !== stamp)
+      throw new Error('Dashboard storage is not a dedicated staging workspace');
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+    if (fs.readdirSync(data).some(name => name !== 'admin')) throw new Error('Refusing to adopt existing dashboard account or session storage');
+    fs.writeFileSync(marker, stamp, { mode: 0o600, flag: 'wx' });
+  } finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+if (staging) verifyStagingStartup();
+
 const PORT = Number(process.env.PORT) || 3000;
 const HMC_HOME = process.env.HMC_HOME || '/data';
 const LOGS = process.env.MC_LOGS || '/data/logs';
@@ -46,10 +89,11 @@ function loadDashToken() {
 const DASH_TOKEN = loadDashToken();
 
 const app = express();
-app.use(express.json());
 
 // Static frontend (dir may not exist yet).
 const pub = path.join(__dirname, 'public');
+if (staging || integratedDrafts) app.get('/', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(pub, 'admin-dashboard.html')));
+app.get('/admin-dashboard.html', (_req, res) => res.sendStatus(404));
 if (fs.existsSync(pub)) app.use((req,res,next)=>{ if(req.path==='/'||req.path.endsWith('.html')) res.setHeader('Cache-Control','no-store'); next(); }, express.static(pub));
 
 // Password login with brute-force protection. Public: health, status,
@@ -74,7 +118,7 @@ function loadPasswordHash() {
   } catch {}
   // One-time seed from env (set it, restart, unset it). Never logged.
   const pw = process.env.DASHBOARD_PASSWORD || '';
-  if (pw.length >= 8) {
+  if (pw.length >= (staging ? 12 : 8)) {
     const h = hashDashboardPassword(pw);
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -94,6 +138,7 @@ function verifyDashboardPassword(pw, stored) {
   return cand.length === want.length && require('crypto').timingSafeEqual(cand, want);
 }
 let DASH_PASSWORD_HASH = loadPasswordHash();
+if (staging && !DASH_PASSWORD_HASH) throw new Error('Seed a private dashboard password of at least 12 characters before starting staging');
 
 function readJsonFile(p, dflt) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return dflt; } }
 function writeJsonFile(p, v) { try { fs.writeFileSync(p, JSON.stringify(v), { mode: 0o600 }); } catch (e) { console.error(e); } }
@@ -117,6 +162,17 @@ function sessionTokenFrom(req) {
 
 function safeEq(a, b) { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && require('crypto').timingSafeEqual(x, y); }
 const PUBLIC_API = new Set(['/api/health', '/api/status', '/api/auth-check']);
+
+const adminConfigs = (process.env.MC_ADMIN_CONFIG_ALLOWLIST || '').split(';').map(x => x.trim()).filter(Boolean);
+if (staging) {
+  const { adminStore, adminRouter } = require('./mod-admin');
+  app.use('/api/admin', adminRouter(express, adminStore({ dataDir: DATA_DIR, gameDir: GDIR, gameVersion: adminGameVersion, allowlistedConfigs: adminConfigs }), sessionTokenFrom,
+    password => !!DASH_PASSWORD_HASH && verifyDashboardPassword(password, DASH_PASSWORD_HASH), adminOrigin));
+} else if (integratedDrafts) {
+  app.use('/api/admin', draftBridge.proxyDrafts(process.env.MC_ADMIN_SOCKET, adminOrigin, adminGameVersion, sessionTokenFrom));
+} else if (draftBridge) console.error('Private draft worker disabled: configure the exact owner origin');
+app.use('/api/admin', (_req, res) => res.set('Cache-Control', 'no-store').status(404).json({ error: 'Admin tools are not configured for this Minecraft version' }));
+app.use(express.json());
 
 app.post('/api/login', async (req, res) => {
   const ip = clientIp(req);
@@ -185,13 +241,14 @@ app.post('/api/setup', (req, res) => {
 
 app.get('/api/auth-check', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ authed: !!sessionTokenFrom(req), configured: !!DASH_PASSWORD_HASH });
+  res.json({ authed: !!sessionTokenFrom(req), configured: !!DASH_PASSWORD_HASH, ...(staging ? { workspace: 'staging' } : integratedDrafts ? { workspace: 'drafts', gameVersion: adminGameVersion } : {}) });
 });
 
 app.use((req, res, next) => {
   if (!req.path.startsWith('/api/')) return next();
   if (req.method === 'GET' && PUBLIC_API.has(req.path)) return next();
   if (req.path === '/api/login' || req.path === '/api/logout') return next();
+  if (staging) return bad(res, 404, 'Game and account controls are not available in staging');
   if (sessionTokenFrom(req)) return next();
   // service-to-service only: pulse's revival trigger uses the shared token
   if (req.path === '/api/revive-key' && DASH_TOKEN && safeEq(req.headers.authorization || '', `Bearer ${DASH_TOKEN}`)) return next();
@@ -255,11 +312,12 @@ function readTarget() {
 
 // --- routes ---
 app.get('/api/health', (_req, res) => {
-  const ev = readVersionEvidence();
+  const ev = staging ? { version: adminGameVersion, source: 'workspace-config', note: 'isolated staging; no game running here' } : readVersionEvidence();
   res.json({ status: 'ok', mc: ev.version, mcSource: ev.source, mcWrittenAt: ev.writtenAt || null, mcNote: ev.note, port: PORT });
 });
 
 app.get('/api/status', (_req, res) => {
+  if (staging) return res.json({ running: false, loginPending: false, version: adminGameVersion, versionSource: 'workspace-config', workspace: 'staging' });
   const ev = readVersionEvidence();
   const loginPending = !accounts.active;
   res.json({
@@ -540,7 +598,7 @@ async function captureCamera() {
   } catch { camera = null; }
   finally { cameraBusy = false; }
 }
-setInterval(captureCamera, 5000).unref();
+if (!staging) setInterval(captureCamera, 5000).unref();
 async function getCamera() {
   const context = await cameraContext();
   if (context.status !== CAMERA_STATUSES.live) return { status: context.status, frame: null };
@@ -805,11 +863,13 @@ function requestAccountReload() {
   if (hmc('quit')) quitAttempt = { key: launch.key, at: Date.now() };
 }
 const accounts = new Accounts({ home: HMC_HOME, parked: parkedForAccounts, reload: requestAccountReload });
-try { accounts.initialize(); } catch { console.error('Microsoft account store could not be initialized; legacy data was not replaced with an empty store'); }
-setInterval(() => {
-  try { requestAccountReload(); } catch { /* launcher may be stopped */ }
-  accounts.tick().catch(() => console.error('Microsoft account refresh could not complete'));
-}, 60_000).unref();
+if (!staging) {
+  try { accounts.initialize(); } catch { console.error('Microsoft account store could not be initialized; legacy data was not replaced with an empty store'); }
+  setInterval(() => {
+    try { requestAccountReload(); } catch { /* launcher may be stopped */ }
+    accounts.tick().catch(() => console.error('Microsoft account refresh could not complete'));
+  }, 60_000).unref();
+}
 
 function connectIssue() {
   try { return checkJoinSession(); } catch { return 'Microsoft account storage is unavailable'; }
@@ -1022,5 +1082,5 @@ app.use((err, _req, res, _next) => {
   bad(res, 500, 'Internal error');
 });
 
-app.listen(PORT, () => console.log(`dashboard listening on :${PORT}`));
+app.listen(PORT, DASH_BIND, () => console.log(`dashboard listening on :${PORT}`));
 
