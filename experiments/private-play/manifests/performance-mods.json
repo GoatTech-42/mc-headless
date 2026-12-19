@@ -1,0 +1,128 @@
+[
+  {
+    "slot": "sodium",
+    "version_id": "YDluZZCl",
+    "metadata_url": "https://api.modrinth.com/v2/version/YDluZZCl",
+    "download_url": "https://cdn.modrinth.com/data/AANobbMI/versions/YDluZZCl/sodium-fabric-0.8.15%2Bmc1.21.11.jar",
+    "file": "sodium-fabric-0.8.15+mc1.21.11.jar",
+    "sha256": "ebacdddfc49336bfceea2ce09b8993a4d35708b0d3a1acd409d2fc2d44070026",
+    "size": 1915377,
+    "mod_id": "sodium",
+    "version": "0.8.15+mc1.21.11",
+    "dependencies": {
+      "fabricloader": ">=0.16.0",
+      "fabric-block-view-api-v2": "*",
+      "fabric-rendering-fluids-v1": ">=2.0.0",
+      "fabric-resource-loader-v0": "*"
+    }
+  },
+  {
+    "slot": "lithium",
+    "version_id": "Ow7wA0kG",
+    "metadata_url": "https://api.modrinth.com/v2/version/Ow7wA0kG",
+    "download_url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Ow7wA0kG/lithium-fabric-0.21.4%2Bmc1.21.11.jar",
+    "file": "lithium-fabric-0.21.4+mc1.21.11.jar",
+    "sha256": "5135c41da5b43cbdcb29424bde65195143ac4084e23834c8eac065942201c78b",
+    "size": 900462,
+    "mod_id": "lithium",
+    "version": "0.21.4+mc1.21.11",
+    "dependencies": {
+      "fabricloader": ">=0.15.1",
+      "minecraft": "1.21.11"
+    }
+  },
+  {
+    "slot": "entityculling",
+    "version_id": "TEVSrwME",
+    "metadata_url": "https://api.modrinth.com/v2/version/TEVSrwME",
+    "download_url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/TEVSrwME/entityculling-fabric-1.12.3-mc1.21.11.jar",
+    "file": "entityculling-fabric-1.12.3-mc1.21.11.jar",
+    "sha256": "4eabf489a07dfda1cb932c755cf9db4e6a6c71b030e2ebc33e4ba359fe96bdb3",
+    "size": 1546562,
+    "mod_id": "entityculling",
+    "version": "1.12.3",
+    "dependencies": {
+      "minecraft": "1.21.x",
+      "fabric-api": "*"
+    }
+  },
+  {
+    "slot": "immediatelyfast",
+    "version_id": "H6kGSQ5g",
+    "metadata_url": "https://api.modrinth.com/v2/version/H6kGSQ5g",
+    "download_url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/H6kGSQ5g/ImmediatelyFast-Fabric-1.14.4%2B1.21.11.jar",
+    "file": "ImmediatelyFast-Fabric-1.14.4+1.21.11.jar",
+    "sha256": "d483867441c6a865924ca8f299275fb76fc756ce6048ce51773f57ed5d2aaf76",
+    "size": 310833,
+    "mod_id": "immediatelyfast",
+    "version": "1.14.4+1.21.11",
+    "dependencies": {
+      "java": ">=21",
+      "minecraft": "1.21.11",
+      "fabricloader": ">=0.18.0"
+    }
+  },
+  {
+    "slot": "ferritecore",
+    "version_id": "Ii0gP3D8",
+    "metadata_url": "https://api.modrinth.com/v2/version/Ii0gP3D8",
+    "download_url": "https://cdn.modrinth.com/data/uXXizFIs/versions/Ii0gP3D8/ferritecore-8.2.0-fabric.jar",
+    "file": "ferritecore-8.2.0-fabric.jar",
+    "sha256": "f76bd760cbf48280cc7c43180f5089a46235fa24d934a8acf3da04a664c2c715",
+    "size": 80138,
+    "mod_id": "ferritecore",
+    "version": "8.2.0",
+    "dependencies": {
+      "fabricloader": ">=0.14.21",
+      "minecraft": ">=1.21.11 <1.22"
+    }
+  },
+  {
+    "slot": "krypton",
+    "version_id": "O9LmWYR7",
+    "metadata_url": "https://api.modrinth.com/v2/version/O9LmWYR7",
+    "download_url": "https://cdn.modrinth.com/data/fQEb0iXm/versions/O9LmWYR7/krypton-0.2.10.jar",
+    "file": "krypton-0.2.10.jar",
+    "sha256": "94291d5690a0ced7fe7da7f380fdbdcbe03cdac8ad4227a037866ba7455eff8b",
+    "size": 270195,
+    "mod_id": "krypton",
+    "version": "0.2.10",
+    "dependencies": {
+      "fabricloader": ">=0.11.3",
+      "minecraft": ">=1.21"
+    }
+  },
+  {
+    "slot": "minescript-newest",
+    "version_id": "vUsiv33x",
+    "metadata_url": "https://api.modrinth.com/v2/version/vUsiv33x",
+    "download_url": "https://cdn.modrinth.com/data/KcpXWngB/versions/vUsiv33x/minescript-fabric-1.21.11-5.1.jar",
+    "file": "minescript-fabric-1.21.11-5.1.jar",
+    "sha256": "1bdd310a673a8839c1b1f62b6da5c49689b1f04660d862698fce595c77ed1e44",
+    "size": 1576300,
+    "mod_id": "minescript",
+    "version": "5.1",
+    "dependencies": {
+      "fabricloader": ">=0.18.2",
+      "fabric": "*",
+      "fabric-screen-api-v1": "*",
+      "minecraft": "1.21.11",
+      "java": ">=21"
+    }
+  },
+  {
+    "slot": "cloth-config-newest",
+    "version_id": "H5PKdRcX",
+    "metadata_url": "https://api.modrinth.com/v2/version/H5PKdRcX",
+    "download_url": "https://cdn.modrinth.com/data/9s6osm5g/versions/H5PKdRcX/cloth-config-21.11.169-fabric.jar",
+    "file": "cloth-config-21.11.169-fabric.jar",
+    "sha256": "a0a8ecbce599f6f478fb460ab3cd7836a44e2860d75070a5e141117020a690e5",
+    "size": 1149266,
+    "mod_id": "cloth-config",
+    "version": "21.11.169",
+    "dependencies": {
+      "fabricloader": ">=0.14.0",
+      "minecraft": ">=1.21.9-"
+    }
+  }
+]

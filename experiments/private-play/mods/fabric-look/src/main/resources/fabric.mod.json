@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"mch_private_fabric_look","version":"0.0.1-experiment","name":"Private Fixture Fabric Look Experiment","environment":"client","entrypoints":{"client":["fixture.fabriclook.FixtureLook"]},"mixins":["mch-private-fabric-look.mixins.json"],"depends":{"minecraft":"1.21.11","fabricloader":"0.20.1","java":">=21"}}

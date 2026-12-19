@@ -1,0 +1,33 @@
+{
+  "scope": "Actual private Minecraft fixture, same-host strict Chrome headless shell, short startup-only smoke; not a matched motion course",
+  "registry_preflight_starts_encoder": false,
+  "cases": [
+    {
+      "case": "fresh-empty-registry",
+      "answer_ms": null,
+      "first_video_callback_ms": null,
+      "decoder_packet_rejections": 0,
+      "error": "WHEP 502",
+      "browser_confirmed_widgets_and_zero": false,
+      "native_pipeline_reported_zero_at_close": true
+    },
+    {
+      "case": "new-registry-then-preflight-1",
+      "answer_ms": 562.5,
+      "first_video_callback_ms": 599.6,
+      "decoder_packet_rejections": 1,
+      "error": null,
+      "browser_confirmed_widgets_and_zero": true,
+      "native_pipeline_reported_zero_at_close": true
+    },
+    {
+      "case": "new-registry-then-preflight-2",
+      "answer_ms": 603.7,
+      "first_video_callback_ms": 638.3,
+      "decoder_packet_rejections": 1,
+      "error": null,
+      "browser_confirmed_widgets_and_zero": true,
+      "native_pipeline_reported_zero_at_close": true
+    }
+  ]
+}

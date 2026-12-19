@@ -1,0 +1,43 @@
+# Results and release decision
+
+**Do not enable Play.** The stock build failed the private benchmark even before encoding. The six pinned mods recovered real renderer headroom, but the unchanged Play path did not meet the browser cadence requirement. Widgets is the only release mode. No deployment is part of this experiment.
+
+| 300-second run | Windows with at least 28 genuine frame IDs | Median unique FPS | Confirmed fresh-source gaps >=200 ms |
+| --- | ---: | ---: | ---: |
+| Stock, no media | 229/300 | 29 | 0 observed |
+| Stock, Play 1 | 36/300 | 24 | 1 |
+| Stock, Play 2 | 1/300 | 21 | 1 |
+| Six mods, no media | 285/300 | 30 | 0 observed |
+| Six mods, Play 1 | 85/300 | 26 | 1 |
+| Six mods, Play 2 | 11/300 | 23 | 1 |
+| Six mods, notified experimental Play | 70/300 | 25 | 0 source-ID gaps; receiver separately reported 204 ms |
+
+The local X11 observer for stock no-media skipped 315 60 Hz polling slots but the genuine game IDs were contiguous; the measured 229/300 is not explained by observer misses. In the closest stock-versus-candidate Play pair, the game traversed the same start, entity lane, new-chunk direction and return within a few blocks. Stock Play 2 entered the forward walk off center, stalled at a door despite receiving the same normal-input commands, and returned to a different location. That is evidence about repeatability, not a controlled fine-grained FPS difference. Each finished browser session returned to Widgets with no encoder/peer and retained the singleplayer world. A static visual check and one decoded course frame show the sheep. The HUD-time renderer's reported zero count was not reliable for counting them during the replay.
+
+For the closely matched no-media pair, game cgroup median CPU fell from 174.91% to 129.94% of one core; throttled periods fell from 23.51% to 9.67%; median memory rose from about 1,534 to 2,136 MiB. Neither observed swap or OOM. For the first paired Play runs game median CPU fell from 178.57% to 133.15% and throttling from 36% to 11.11%. The browser/Xvfb/driver used 44.55 and 45.61 CPU seconds respectively during approximately 307-second sessions, recorded outside the game's cgroup. These are frame and aggregate resource measurements, not evidence for higher settings, extra peers, or WAN use.
+
+The candidate's first Play run fed 9,000 buffers to the encoder, but only 8,510 source IDs were distinct at ingress. It repeated 490 and skipped 261 intervening game IDs. Ingress qualified in 229/300 windows; the browser presented only 7,754 fresh source IDs and qualified in 85/300. The generous 284/300 upper bound after crediting every unseen source ID is **not the result**. Both six-mod Play runs showed a confirmed gap around 61 seconds at the same commanded turn into the entity lane. That turn is twelve ordinary mouse movements, with no teleport or setup command. The comparable no-media turn also showed a 194 ms local fresh-source gap, and the Play1 ingress repeated the same source stamp for about 203 ms. This is part of the reference motion workload, not evidence of a harness-only reset. Another 200 ms gap could not be separated from a callback-observer gap. Browser decode and transport counters alone cannot clear these image-level gates.
+
+## Aim and startup, separate tests
+
+On the stock contrast-target test the virtual seat produced 100 clean signed pointer-lock actions and all 100 had recognizable display turns. Browser event-to-expected-display p50/p95/p99 was 146.15/192.20/196.50 ms. Only 2/100 were at most 80 ms and 19/100 at most 120 ms. Physical mice, outside devices, real network hops, and photons were not measured. On the candidate contrast-target test, 100/100 inputs were clean, 99/100 displayed turns were recognizable, and the first was a miss. Among the hits p50/p95/p99 was 112.7/156.9/183.3 ms, with 13/100 within 80 ms and 63/100 within 120 ms. This remains a fail. Earlier CDP probes with paired pointer warps were rejected as mechanisms rather than treated as successful timings.
+
+The stock span join bounded the browser/host clock offset to 1.2 ms. Browser event-to-handler p50/p95 was 20.65/33.8 ms; the network-local Node and Unix steps normally took under 1 ms median combined. XSync return-to-first yaw-bearing game render was 42.40/57.94 ms; render-to-matching capture 20.10/34.84 ms; x264 p50/p95 1.07/2.21 ms across all paired frames. Matching encoded frame to expected browser display had a 52.62–54.69 ms median interval, with exact copy ambiguous for repeated source IDs. Segment medians are not additive. This stock path used the fixture X11 normal-input relay, not the experimental Fabric mouse actuator.
+
+On stock Play1, browser receive-to-compositor-submission increased from roughly 11–12 ms early to 41.9 ms at 75–100 seconds, then eased to 34.0 ms. The submit-to-expected-display relation remained approximately constant. Interval means for reported jitter hold and decode did not explain that step. In six-mod Play1 overall receive-to-expected-display p50/p95 was 21.6/27.3 ms, versus stock Play1's 36.2/42.1 ms. The counters do not identify the root cause, and neither interval is event-to-look latency.
+
+Warm stock startup produced its first x264 buffer 59 ms after Play, received the WHEP offer at 146 ms, configured the first consumer at about 4,046 ms, had the answer at 4,384 ms, and had a first browser frame at about 4,446 ms. One decoder packet was rejected on startup. An empty codec registry also reproduced a cleanly failed WHEP 502 before arming controls. Separate synthetic color bars only verified local WHEP listener readiness: about 1.1s on the reference byte stream, 0.44s with shorter IDR spacing, 0.12s with avc3. Those are not game/browser first-video results.
+
+## Notified capture and startup experiments
+
+On actual browser Play, the one-slot polled control ended safely at 66.55 seconds: the encoder and RTP sender kept producing packets, but the composed X11 surface repeated a game ID for about 268 ms, Chromium stopped fresh callbacks, and stale-video handling cut off Play. The game's HUD hook had logged a newer ID before the composed pixels advanced. The notified arm with identical audited options, mods, world, candidate code and preseeded registry completed five minutes. Its input capture mode was the only changed hash. The interrupted control is not a full-course comparator.
+
+There were 8,743 consecutive distinct IDs at encoder ingress in the notified course, no repeats or skipped increments in-window, all PTS strictly increasing. Post-swap to matching capture was p50 0.87 ms / p95 1.58 ms. Ingress reached 279/300 qualifying windows; the browser only 70/300 (generous ceiling 282/300). The frame-ID observer saw no verified >=200 ms fresh-gap in this run, while the WebRTC receiver separately reported one 204 ms freeze. The notified aim arm improved p50/p95 from 114.1/164.1 ms in the matched polling aim control to 89.7/131.7 ms, with 99 recognizable responses on 100 clean inputs in both arms. Both the latency and all-hits gates still failed.
+
+After the paired experiment, two strict headless browser startup smokes of the isolated avc3 + render-notify variant, each using a fresh registry followed by a zero-encoder registry-only preflight, reached WHEP answer in 562.5 and 603.7 ms and first decoded video in 599.6 and 638.3 ms. Both reported one initial H.264 decoder packet rejection and safely returned to Widgets. A fresh avc3 registry without the separate preflight still failed codec discovery and returned WHEP 502 without arming controls. These are short startup-only successes of a workaround, not proof of a release-ready cold start, and neither the codec nor preflight variant is a default.
+
+## Remaining gates
+
+The notified worker also passed a local synthetic Xvfb painter test: 90/90 post-paint numbered notices matched a snapshot and all 90 reached x264, with strictly monotonic PTS. In a separate negative case a stale notice was rejected and the other 89 current IDs were encoded. A compile, synthetic smoke or local browser startup alone does not clear a game-level release gate. The Fabric-side input lease and client action safety on actual failure paths must be proven independently, not inferred from the fixture's X11 cleanup. The late replay phase showed held input transitions, but was still airborne and does not demonstrate correctly targeted block break/place. These limits, the two five-minute browser cadence gates, startup reliability and measured aim remain material.
+
+See `evidence/` for per-window and per-action measurements. Release criteria and build scope are in [RUNBOOK.md](RUNBOOK.md).

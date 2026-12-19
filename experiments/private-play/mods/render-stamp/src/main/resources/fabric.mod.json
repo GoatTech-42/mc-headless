@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"mch_play_fixture_stamp","version":"0.0.1","name":"Private Render Stamp Fixture","environment":"client","entrypoints":{"client":["fixture.play.RenderStamp"]},"depends":{"fabricloader":"=0.20.1","fabric-rendering-v1":"*","minecraft":"=1.21.11","java":">=21"}}

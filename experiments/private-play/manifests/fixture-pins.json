@@ -1,0 +1,29 @@
+{
+  "experiment_scope": "Private 1.21.11 singleplayer fixture; no deployment or network route",
+  "minecraft": "1.21.11",
+  "fabric_loader": "0.20.1",
+  "fabric_api": "0.141.7+1.21.11",
+  "yarn_mappings": "1.21.11+build.6",
+  "game_jvm": "Eclipse Temurin 21.0.11+10",
+  "game_heap_mib": 2048,
+  "game_cgroup": {"cpu_max":"200000 100000","memory_max":3221225472,"memory_swap_max":3221225472},
+  "gateway_node": "20.20.2",
+  "browser_driver_node": "20.19.2",
+  "browser_for_testing": {
+    "version": "159.0.8154.112",
+    "headless_shell_archive": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-headless-shell-linux64.zip",
+    "headless_shell_archived_sha256": "698e182d4e1144476a76e1453057a7cd8b4a5532270ff8813942df620b02a802",
+    "full_chrome_archive": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip",
+    "full_chrome_archived_sha256": "6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb"
+  },
+  "gstreamer": {
+    "runtime": "1.26.2",
+    "rust": "1.92",
+    "rswebrtc_version": "0.15.4",
+    "rswebrtc_source_archive": "https://static.crates.io/crates/gst-plugin-webrtc/gst-plugin-webrtc-0.15.4.crate",
+    "rswebrtc_source_archive_sha256": "109f4436f64ad986eac95b5a17995ea110d19bfad65b5b9cddca80af012b5e79",
+    "whep_documentation": "https://gstreamer.freedesktop.org/documentation/rswebrtc/whepserversink.html"
+  },
+  "render": {"width":640,"height":360,"target_fps":30,"renderer":"llvmpipe Mesa 25.2.8","render_distance":16,"simulation_distance":12,"sensitivity":0.5,"vsync":false,"graphics_preset":"fancy","clouds":true},
+  "network": "loopback only; no TURN; browser cgroup separate; no physical-screen or remote-route acceptance test"
+}

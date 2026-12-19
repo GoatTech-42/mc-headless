@@ -1,0 +1,43 @@
+{
+  "in_window_media_input": {
+    "capture": 8743,
+    "pre_x264": 8743,
+    "post_x264": 8743,
+    "rtp_payloader_out": 8743,
+    "rtpbin_out": 8743
+  },
+  "pre_x264_distinct_ids": 8743,
+  "pre_x264_repeats": 0,
+  "pre_x264_missing_source_increments": 0,
+  "pre_x264_windows_ge28": 279,
+  "pre_x264_unique_fps_median": 30.0,
+  "capture_pts_monotonic": true,
+  "render_notice_coalesced_source_ids": 205,
+  "render_notice_event_counts": {
+    "render_notice_expired": 1,
+    "render_notice_coalesced": 1,
+    "render_notify_snap": 8899
+  },
+  "render_notice_spans": {
+    "render_postswap_to_notice_receipt_ms": {
+      "n": 8743,
+      "p50": 0.447,
+      "p95": 1.06,
+      "max": 14.127
+    },
+    "notice_receipt_to_snapshot_ms": {
+      "n": 8743,
+      "p50": 0.373,
+      "p95": 0.701,
+      "max": 28.934
+    },
+    "postswap_to_snapshot_ms": {
+      "n": 8743,
+      "p50": 0.868,
+      "p95": 1.582,
+      "max": 29.522
+    },
+    "matching_requested": 8743,
+    "superseding": 0
+  }
+}

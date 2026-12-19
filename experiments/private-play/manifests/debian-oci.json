@@ -1,0 +1,7 @@
+{
+  "index": "sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747",
+  "manifest": "sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea",
+  "layer": "sha256:95e67d9a68c49a4851abf3fb57c4ce47e2062edebb16dd0a4bd711b40f37a13b",
+  "size": 29929815,
+  "source": "https://registry-1.docker.io/v2/library/debian/manifests/13-slim"
+}

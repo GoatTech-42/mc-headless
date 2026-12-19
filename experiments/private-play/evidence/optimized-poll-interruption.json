@@ -1,0 +1,11 @@
+{
+  "arm": "polled X11, matched experimental runtime",
+  "course_completed": false,
+  "interruption_elapsed_seconds": 66.55,
+  "gateway_reason": "stale_video",
+  "terminal_mode": "Widgets",
+  "encoder_exited": true,
+  "game_continued_rendering": true,
+  "observation": "The sender continued producing encoded buffers and RTP end markers until teardown. The latest X11 pixels carried the same genuine source ID for about 268 ms, and Chromium stopped issuing fresh-video callbacks. The game HUD callback had already advanced before the new stamp became visible in X11. RTP output continuing is not proof of a displayed frame.",
+  "not_a_five_minute_score": true
+}

@@ -1,0 +1,13 @@
+{
+  "packages": {
+    "gir1.2-gstreamer-1.0": "1.26.2-2",
+    "gstreamer1.0-tools": "1.26.2-2",
+    "libgstreamer-plugins-base1.0-0": "1.26.2-1+deb13u3",
+    "libgstreamer1.0-0": "1.26.2-2",
+    "libsrtp2-1": "2.7.0-3",
+    "libssl3t64": "3.5.10-1~deb13u1",
+    "libx11-6": "2:1.8.12-1",
+    "libx264-164": "2:0.164.3108+git31e19f9-2+b1"
+  },
+  "scope": "Packages of interest from the pinned Debian prototype runtime; not a packaged or redistributable filesystem."
+}

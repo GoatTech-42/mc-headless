@@ -1,0 +1,1 @@
+{"required":true,"package":"fixture.play.mixin","compatibilityLevel":"JAVA_21","client":["WindowSwapMixin"],"injectors":{"defaultRequire":1}}

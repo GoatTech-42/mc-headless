@@ -1,0 +1,11 @@
+{
+  "changed_inputs": {
+    "media-experiment.cfg": [
+      "b712a5a833e8467d42a9be185e83c778a9a1fe923c25c1be7d597e22e28b1353",
+      "a87ef8e33029b4aedaa08c6938df84303b540bccf9b6730300fd4c538fb3e1e5"
+    ]
+  },
+  "game_options_byte_equal": true,
+  "mod_digests_identical": true,
+  "registry_identical": true
+}

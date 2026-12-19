@@ -1,0 +1,826 @@
+{
+  "summary": {
+    "trials": 100,
+    "clean": 100,
+    "hits": 100,
+    "misses": [],
+    "p50_ms": 146.15,
+    "p95_ms": 192.2,
+    "p99_ms": 196.5,
+    "callbacks": 912,
+    "distinct_source_ids": 857,
+    "decoded_seconds": 38.94,
+    "presentedFrames_delta": 1104,
+    "x264_ms": {
+      "n": 1304,
+      "p50": 1.069594,
+      "p95": 2.210563
+    },
+    "stages": {
+      "whep_offer_received": 146.068209,
+      "whep_answer_ready": 4384.204284
+    }
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "action": 1,
+      "latency_ms": 96.4,
+      "source_id": 2267,
+      "clean": true,
+      "event_ms": 0
+    },
+    {
+      "trial": 2,
+      "action": 2,
+      "latency_ms": 106.1,
+      "source_id": 2278,
+      "clean": true,
+      "event_ms": 357
+    },
+    {
+      "trial": 3,
+      "action": 3,
+      "latency_ms": 83.4,
+      "source_id": 2288,
+      "clean": true,
+      "event_ms": 713
+    },
+    {
+      "trial": 4,
+      "action": 4,
+      "latency_ms": 158.8,
+      "source_id": 2300,
+      "clean": true,
+      "event_ms": 1071
+    },
+    {
+      "trial": 5,
+      "action": 5,
+      "latency_ms": 132,
+      "source_id": 2310,
+      "clean": true,
+      "event_ms": 1431
+    },
+    {
+      "trial": 6,
+      "action": 6,
+      "latency_ms": 105.3,
+      "source_id": 2320,
+      "clean": true,
+      "event_ms": 1791
+    },
+    {
+      "trial": 7,
+      "action": 7,
+      "latency_ms": 146.3,
+      "source_id": 2332,
+      "clean": true,
+      "event_ms": 2150
+    },
+    {
+      "trial": 8,
+      "action": 8,
+      "latency_ms": 117.6,
+      "source_id": 2342,
+      "clean": true,
+      "event_ms": 2512
+    },
+    {
+      "trial": 9,
+      "action": 9,
+      "latency_ms": 118.3,
+      "source_id": 2353,
+      "clean": true,
+      "event_ms": 2878
+    },
+    {
+      "trial": 10,
+      "action": 10,
+      "latency_ms": 121,
+      "source_id": 2364,
+      "clean": true,
+      "event_ms": 3242
+    },
+    {
+      "trial": 11,
+      "action": 11,
+      "latency_ms": 123.6,
+      "source_id": 2375,
+      "clean": true,
+      "event_ms": 3606
+    },
+    {
+      "trial": 12,
+      "action": 12,
+      "latency_ms": 124.3,
+      "source_id": 2385,
+      "clean": true,
+      "event_ms": 3972
+    },
+    {
+      "trial": 13,
+      "action": 13,
+      "latency_ms": 122,
+      "source_id": 2395,
+      "clean": true,
+      "event_ms": 4341
+    },
+    {
+      "trial": 14,
+      "action": 14,
+      "latency_ms": 150.9,
+      "source_id": 2406,
+      "clean": true,
+      "event_ms": 4712
+    },
+    {
+      "trial": 15,
+      "action": 15,
+      "latency_ms": 145.6,
+      "source_id": 2417,
+      "clean": true,
+      "event_ms": 5084
+    },
+    {
+      "trial": 16,
+      "action": 16,
+      "latency_ms": 38.2,
+      "source_id": 2425,
+      "clean": true,
+      "event_ms": 5458
+    },
+    {
+      "trial": 17,
+      "action": 17,
+      "latency_ms": 196.5,
+      "source_id": 2439,
+      "clean": true,
+      "event_ms": 5833
+    },
+    {
+      "trial": 18,
+      "action": 18,
+      "latency_ms": 192.2,
+      "source_id": 2449,
+      "clean": true,
+      "event_ms": 6204
+    },
+    {
+      "trial": 19,
+      "action": 19,
+      "latency_ms": 152.5,
+      "source_id": 2460,
+      "clean": true,
+      "event_ms": 6577
+    },
+    {
+      "trial": 20,
+      "action": 20,
+      "latency_ms": 111.8,
+      "source_id": 2470,
+      "clean": true,
+      "event_ms": 6951
+    },
+    {
+      "trial": 21,
+      "action": 21,
+      "latency_ms": 172.1,
+      "source_id": 2483,
+      "clean": true,
+      "event_ms": 7324
+    },
+    {
+      "trial": 22,
+      "action": 22,
+      "latency_ms": 196.1,
+      "source_id": 2492,
+      "clean": true,
+      "event_ms": 7700
+    },
+    {
+      "trial": 23,
+      "action": 23,
+      "latency_ms": 119.1,
+      "source_id": 2502,
+      "clean": true,
+      "event_ms": 8077
+    },
+    {
+      "trial": 24,
+      "action": 24,
+      "latency_ms": 104.8,
+      "source_id": 2514,
+      "clean": true,
+      "event_ms": 8458
+    },
+    {
+      "trial": 25,
+      "action": 25,
+      "latency_ms": 124.8,
+      "source_id": 2526,
+      "clean": true,
+      "event_ms": 8838
+    },
+    {
+      "trial": 26,
+      "action": 26,
+      "latency_ms": 145.7,
+      "source_id": 2536,
+      "clean": true,
+      "event_ms": 9217
+    },
+    {
+      "trial": 27,
+      "action": 27,
+      "latency_ms": 159.7,
+      "source_id": 2549,
+      "clean": true,
+      "event_ms": 9603
+    },
+    {
+      "trial": 28,
+      "action": 28,
+      "latency_ms": 145.3,
+      "source_id": 2559,
+      "clean": true,
+      "event_ms": 9984
+    },
+    {
+      "trial": 29,
+      "action": 29,
+      "latency_ms": 130,
+      "source_id": 2571,
+      "clean": true,
+      "event_ms": 10366
+    },
+    {
+      "trial": 30,
+      "action": 30,
+      "latency_ms": 146,
+      "source_id": 2582,
+      "clean": true,
+      "event_ms": 10750
+    },
+    {
+      "trial": 31,
+      "action": 31,
+      "latency_ms": 160,
+      "source_id": 2592,
+      "clean": true,
+      "event_ms": 11136
+    },
+    {
+      "trial": 32,
+      "action": 32,
+      "latency_ms": 107.3,
+      "source_id": 2600,
+      "clean": true,
+      "event_ms": 11522
+    },
+    {
+      "trial": 33,
+      "action": 33,
+      "latency_ms": 120.3,
+      "source_id": 2612,
+      "clean": true,
+      "event_ms": 11909
+    },
+    {
+      "trial": 34,
+      "action": 34,
+      "latency_ms": 133.2,
+      "source_id": 2623,
+      "clean": true,
+      "event_ms": 12296
+    },
+    {
+      "trial": 35,
+      "action": 35,
+      "latency_ms": 111.9,
+      "source_id": 2635,
+      "clean": true,
+      "event_ms": 12684
+    },
+    {
+      "trial": 36,
+      "action": 36,
+      "latency_ms": 156.2,
+      "source_id": 2647,
+      "clean": true,
+      "event_ms": 13073
+    },
+    {
+      "trial": 37,
+      "action": 37,
+      "latency_ms": 166.2,
+      "source_id": 2659,
+      "clean": true,
+      "event_ms": 13463
+    },
+    {
+      "trial": 38,
+      "action": 38,
+      "latency_ms": 107.6,
+      "source_id": 2669,
+      "clean": true,
+      "event_ms": 13855
+    },
+    {
+      "trial": 39,
+      "action": 39,
+      "latency_ms": 147.9,
+      "source_id": 2681,
+      "clean": true,
+      "event_ms": 14248
+    },
+    {
+      "trial": 40,
+      "action": 40,
+      "latency_ms": 120.5,
+      "source_id": 2693,
+      "clean": true,
+      "event_ms": 14642
+    },
+    {
+      "trial": 41,
+      "action": 41,
+      "latency_ms": 154.8,
+      "source_id": 2705,
+      "clean": true,
+      "event_ms": 15041
+    },
+    {
+      "trial": 42,
+      "action": 42,
+      "latency_ms": 156.8,
+      "source_id": 2716,
+      "clean": true,
+      "event_ms": 15439
+    },
+    {
+      "trial": 43,
+      "action": 43,
+      "latency_ms": 160.8,
+      "source_id": 2728,
+      "clean": true,
+      "event_ms": 15835
+    },
+    {
+      "trial": 44,
+      "action": 44,
+      "latency_ms": 129.5,
+      "source_id": 2739,
+      "clean": true,
+      "event_ms": 16233
+    },
+    {
+      "trial": 45,
+      "action": 45,
+      "latency_ms": 131.4,
+      "source_id": 2752,
+      "clean": true,
+      "event_ms": 16631
+    },
+    {
+      "trial": 46,
+      "action": 46,
+      "latency_ms": 165.8,
+      "source_id": 2763,
+      "clean": true,
+      "event_ms": 17030
+    },
+    {
+      "trial": 47,
+      "action": 47,
+      "latency_ms": 163.7,
+      "source_id": 2775,
+      "clean": true,
+      "event_ms": 17432
+    },
+    {
+      "trial": 48,
+      "action": 48,
+      "latency_ms": 161.7,
+      "source_id": 2787,
+      "clean": true,
+      "event_ms": 17834
+    },
+    {
+      "trial": 49,
+      "action": 49,
+      "latency_ms": 158.7,
+      "source_id": 2799,
+      "clean": true,
+      "event_ms": 18237
+    },
+    {
+      "trial": 50,
+      "action": 50,
+      "latency_ms": 122.4,
+      "source_id": 2811,
+      "clean": true,
+      "event_ms": 18640
+    },
+    {
+      "trial": 51,
+      "action": 51,
+      "latency_ms": 151.6,
+      "source_id": 2821,
+      "clean": true,
+      "event_ms": 19044
+    },
+    {
+      "trial": 52,
+      "action": 52,
+      "latency_ms": 147.7,
+      "source_id": 2833,
+      "clean": true,
+      "event_ms": 19448
+    },
+    {
+      "trial": 53,
+      "action": 53,
+      "latency_ms": 140.7,
+      "source_id": 2845,
+      "clean": true,
+      "event_ms": 19855
+    },
+    {
+      "trial": 54,
+      "action": 54,
+      "latency_ms": 101.3,
+      "source_id": 2856,
+      "clean": true,
+      "event_ms": 20261
+    },
+    {
+      "trial": 55,
+      "action": 55,
+      "latency_ms": 121.6,
+      "source_id": 2869,
+      "clean": true,
+      "event_ms": 20674
+    },
+    {
+      "trial": 56,
+      "action": 56,
+      "latency_ms": 172.3,
+      "source_id": 2882,
+      "clean": true,
+      "event_ms": 21090
+    },
+    {
+      "trial": 57,
+      "action": 57,
+      "latency_ms": 192.6,
+      "source_id": 2890,
+      "clean": true,
+      "event_ms": 21503
+    },
+    {
+      "trial": 58,
+      "action": 58,
+      "latency_ms": 178.5,
+      "source_id": 2897,
+      "clean": true,
+      "event_ms": 21917
+    },
+    {
+      "trial": 59,
+      "action": 59,
+      "latency_ms": 166.5,
+      "source_id": 2907,
+      "clean": true,
+      "event_ms": 22329
+    },
+    {
+      "trial": 60,
+      "action": 60,
+      "latency_ms": 185.8,
+      "source_id": 2920,
+      "clean": true,
+      "event_ms": 22743
+    },
+    {
+      "trial": 61,
+      "action": 61,
+      "latency_ms": 105.2,
+      "source_id": 2930,
+      "clean": true,
+      "event_ms": 23157
+    },
+    {
+      "trial": 62,
+      "action": 62,
+      "latency_ms": 122.5,
+      "source_id": 2943,
+      "clean": true,
+      "event_ms": 23573
+    },
+    {
+      "trial": 63,
+      "action": 63,
+      "latency_ms": 136.8,
+      "source_id": 2956,
+      "clean": true,
+      "event_ms": 23992
+    },
+    {
+      "trial": 64,
+      "action": 64,
+      "latency_ms": 153.1,
+      "source_id": 2968,
+      "clean": true,
+      "event_ms": 24409
+    },
+    {
+      "trial": 65,
+      "action": 65,
+      "latency_ms": 164.8,
+      "source_id": 2979,
+      "clean": true,
+      "event_ms": 24764
+    },
+    {
+      "trial": 66,
+      "action": 66,
+      "latency_ms": 169.5,
+      "source_id": 2990,
+      "clean": true,
+      "event_ms": 25126
+    },
+    {
+      "trial": 67,
+      "action": 67,
+      "latency_ms": 145.8,
+      "source_id": 3000,
+      "clean": true,
+      "event_ms": 25483
+    },
+    {
+      "trial": 68,
+      "action": 68,
+      "latency_ms": 153.4,
+      "source_id": 3011,
+      "clean": true,
+      "event_ms": 25842
+    },
+    {
+      "trial": 69,
+      "action": 69,
+      "latency_ms": 191.3,
+      "source_id": 3023,
+      "clean": true,
+      "event_ms": 26204
+    },
+    {
+      "trial": 70,
+      "action": 70,
+      "latency_ms": 195.1,
+      "source_id": 3034,
+      "clean": true,
+      "event_ms": 26567
+    },
+    {
+      "trial": 71,
+      "action": 71,
+      "latency_ms": 166.4,
+      "source_id": 3044,
+      "clean": true,
+      "event_ms": 26929
+    },
+    {
+      "trial": 72,
+      "action": 72,
+      "latency_ms": 165,
+      "source_id": 3053,
+      "clean": true,
+      "event_ms": 27297
+    },
+    {
+      "trial": 73,
+      "action": 73,
+      "latency_ms": 135.3,
+      "source_id": 3061,
+      "clean": true,
+      "event_ms": 27660
+    },
+    {
+      "trial": 74,
+      "action": 74,
+      "latency_ms": 171.3,
+      "source_id": 3073,
+      "clean": true,
+      "event_ms": 28024
+    },
+    {
+      "trial": 75,
+      "action": 75,
+      "latency_ms": 173,
+      "source_id": 3084,
+      "clean": true,
+      "event_ms": 28389
+    },
+    {
+      "trial": 76,
+      "action": 76,
+      "latency_ms": 106.9,
+      "source_id": 3094,
+      "clean": true,
+      "event_ms": 28755
+    },
+    {
+      "trial": 77,
+      "action": 77,
+      "latency_ms": 141,
+      "source_id": 3105,
+      "clean": true,
+      "event_ms": 29121
+    },
+    {
+      "trial": 78,
+      "action": 78,
+      "latency_ms": 139.6,
+      "source_id": 3116,
+      "clean": true,
+      "event_ms": 29489
+    },
+    {
+      "trial": 79,
+      "action": 79,
+      "latency_ms": 136.3,
+      "source_id": 3125,
+      "clean": true,
+      "event_ms": 29859
+    },
+    {
+      "trial": 80,
+      "action": 80,
+      "latency_ms": 200.6,
+      "source_id": 3134,
+      "clean": true,
+      "event_ms": 30228
+    },
+    {
+      "trial": 81,
+      "action": 81,
+      "latency_ms": 160.9,
+      "source_id": 3144,
+      "clean": true,
+      "event_ms": 30601
+    },
+    {
+      "trial": 82,
+      "action": 82,
+      "latency_ms": 155.5,
+      "source_id": 3154,
+      "clean": true,
+      "event_ms": 30973
+    },
+    {
+      "trial": 83,
+      "action": 83,
+      "latency_ms": 149.2,
+      "source_id": 3165,
+      "clean": true,
+      "event_ms": 31346
+    },
+    {
+      "trial": 84,
+      "action": 84,
+      "latency_ms": 109.5,
+      "source_id": 3176,
+      "clean": true,
+      "event_ms": 31719
+    },
+    {
+      "trial": 85,
+      "action": 85,
+      "latency_ms": 163.8,
+      "source_id": 3188,
+      "clean": true,
+      "event_ms": 32098
+    },
+    {
+      "trial": 86,
+      "action": 86,
+      "latency_ms": 120.1,
+      "source_id": 3199,
+      "clean": true,
+      "event_ms": 32475
+    },
+    {
+      "trial": 87,
+      "action": 87,
+      "latency_ms": 144.1,
+      "source_id": 3211,
+      "clean": true,
+      "event_ms": 32851
+    },
+    {
+      "trial": 88,
+      "action": 88,
+      "latency_ms": 165.1,
+      "source_id": 3222,
+      "clean": true,
+      "event_ms": 33230
+    },
+    {
+      "trial": 89,
+      "action": 89,
+      "latency_ms": 152.7,
+      "source_id": 3232,
+      "clean": true,
+      "event_ms": 33609
+    },
+    {
+      "trial": 90,
+      "action": 90,
+      "latency_ms": 137.4,
+      "source_id": 3243,
+      "clean": true,
+      "event_ms": 33991
+    },
+    {
+      "trial": 91,
+      "action": 91,
+      "latency_ms": 156.3,
+      "source_id": 3255,
+      "clean": true,
+      "event_ms": 34372
+    },
+    {
+      "trial": 92,
+      "action": 92,
+      "latency_ms": 73.4,
+      "source_id": 3265,
+      "clean": true,
+      "event_ms": 34755
+    },
+    {
+      "trial": 93,
+      "action": 93,
+      "latency_ms": 122.7,
+      "source_id": 3277,
+      "clean": true,
+      "event_ms": 35139
+    },
+    {
+      "trial": 94,
+      "action": 94,
+      "latency_ms": 171,
+      "source_id": 3288,
+      "clean": true,
+      "event_ms": 35524
+    },
+    {
+      "trial": 95,
+      "action": 95,
+      "latency_ms": 153.6,
+      "source_id": 3299,
+      "clean": true,
+      "event_ms": 35908
+    },
+    {
+      "trial": 96,
+      "action": 96,
+      "latency_ms": 166.7,
+      "source_id": 3310,
+      "clean": true,
+      "event_ms": 36295
+    },
+    {
+      "trial": 97,
+      "action": 97,
+      "latency_ms": 146.3,
+      "source_id": 3321,
+      "clean": true,
+      "event_ms": 36682
+    },
+    {
+      "trial": 98,
+      "action": 98,
+      "latency_ms": 92.6,
+      "source_id": 3332,
+      "clean": true,
+      "event_ms": 37069
+    },
+    {
+      "trial": 99,
+      "action": 99,
+      "latency_ms": 169.3,
+      "source_id": 3344,
+      "clean": true,
+      "event_ms": 37459
+    },
+    {
+      "trial": 100,
+      "action": 100,
+      "latency_ms": 145.9,
+      "source_id": 3354,
+      "clean": true,
+      "event_ms": 37849
+    }
+  ]
+}

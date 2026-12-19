@@ -1,0 +1,12 @@
+[package]
+name = "mch-native-whep-fixture"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+
+[dependencies]
+gst = { package = "gstreamer", version = "=0.25.4", features = ["v1_22", "serde"] }
+
+[profile.dev]
+debug = 0
+opt-level = 1
