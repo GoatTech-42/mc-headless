@@ -1,0 +1,48 @@
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+const args = process.argv.slice(2);
+const command = args.filter(arg => !arg.startsWith('-D') && arg !== '--provider=default' && arg !== '--method=default');
+const [group, action, arg] = command;
+const file = join(process.env.HOME, 'data', '.auth', 'default', '.accounts.json');
+const store = () => existsSync(file) ? JSON.parse(readFileSync(file)) : { version: 0, accounts: {} };
+const update = (username) => {
+  const data = store();
+  const now = existsSync('fixture-time') ? Number(readFileSync('fixture-time', 'utf8')) : Date.now();
+  data.accounts[username] = { minecraftToken: { _saveVersion: 1, expireTimeMs: now + 24 * 60 * 60_000, token: 'fixture-secret-never-export' } };
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(data));
+  writeFileSync('last-native-account', username);
+};
+if (group === '-version') console.error('openjdk version "21.0.0"');
+else if (group === 'debug') {
+  for (const mode of ['Data', 'Config', 'State', 'Cache', 'Mc']) console.log(`${mode}: ${join(process.env.HOME, mode.toLowerCase())}`);
+} else if (group === 'help') console.log('account');
+else if (group === 'launch' && action === '--help') console.log('--server --target --headless');
+else if (command.includes('--help')) console.log(command.join(' '));
+else if (group === 'account' && action === 'login') {
+  console.log('Use https://www.microsoft.com/link?otc=FIXTURE-1234');
+  await new Promise(resolve => setTimeout(resolve, 160));
+  const username = readFileSync('login-as', 'utf8');
+  update(username);
+  console.log(`Logged in to account ${username} successfully!`);
+} else if (group === 'account' && action === 'refresh') {
+  appendFileSync('attempts', `${arg}\n`);
+  const mode = existsSync(`fail-${arg}`) ? readFileSync(`fail-${arg}`, 'utf8') : '';
+  if (mode || !Object.hasOwn(store().accounts, arg)) {
+    console.error(mode === 'network' ? 'UnknownHostException fixture-secret-never-export' : 'invalid_grant fixture-secret-never-export');
+    process.exitCode = 1;
+  } else update(arg);
+} else if (group === 'account' && action === 'select') {
+  if (!Object.hasOwn(store().accounts, arg)) process.exitCode = 1;
+  else writeFileSync('last-native-account', arg);
+} else if (group === 'profile' && action === 'edit') console.log('java 21');
+else if (group === 'launch') {
+  writeFileSync('launch-proof', JSON.stringify({ username: readFileSync('last-native-account', 'utf8'), args }));
+  let previous;
+  setInterval(() => {
+    if (!existsSync('balance-output')) return;
+    const line = readFileSync('balance-output', 'utf8');
+    if (line !== previous) console.log(line);
+    previous = line;
+  }, 30);
+} else process.exitCode = 2;

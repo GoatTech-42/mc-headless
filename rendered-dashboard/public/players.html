@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content=" width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <title>Players · Fieldstation</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/players.css">
+  <link rel="stylesheet" href="/fieldstation.css">
+  <link rel="stylesheet" href="/rendered-station.css?v=fieldstation">
+  <link rel="stylesheet" href="/entity-radar.css">
+  <script src="/controller.js" defer></script>
+  <script src="/inventory.js?v=fieldstation" defer></script>
+  <script src="/widgets.js?v=fieldstation" defer></script>
+  <script src="/rendered-station.js?v=fieldstation" defer></script>
+  <script type="module" src="/players.js?v=fieldstation"></script>
+</head>
+<body class="player-app fieldstation">
+  <svg class="station-icon-library" aria-hidden="true" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="station-icon-shield" viewBox="0 0 24 24"><svg
+  class="lucide lucide-shield"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol>
+    <symbol id="station-icon-shirt" viewBox="0 0 24 24"><svg
+  class="lucide lucide-shirt"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23" /></symbol>
+    <symbol id="station-icon-footprints" viewBox="0 0 24 24"><svg
+  class="lucide lucide-footprints"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0" />
+  <path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0" />
+  <path d="M16 17h4" />
+  <path d="M4 13h4" /></symbol>
+    <symbol id="station-icon-box" viewBox="0 0 24 24"><svg
+  class="lucide lucide-box"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+  <path d="m3.3 7 8.7 5 8.7-5" />
+  <path d="M12 22V12" /></symbol>
+    <symbol id="station-icon-wheat" viewBox="0 0 24 24"><svg
+  class="lucide lucide-wheat"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M2 22 16 8" />
+  <path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94" />
+  <path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94" />
+  <path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94" />
+  <path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4" />
+  <path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0" />
+  <path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0" />
+  <path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0" /></symbol>
+    <symbol id="station-icon-layers" viewBox="0 0 24 24"><svg
+  class="lucide lucide-layers"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
+  <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+  <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol>
+    <symbol id="station-icon-pickaxe" viewBox="0 0 24 24"><svg
+  class="lucide lucide-pickaxe"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3L11 9.999" />
+  <path d="M15.973 4.027A13 13 0 0 0 5.902 2.373c-1.398.342-1.092 2.158.277 2.601a19.9 19.9 0 0 1 5.822 3.024" />
+  <path d="M16.001 11.999a19.9 19.9 0 0 1 3.024 5.824c.444 1.369 2.26 1.676 2.603.278A13 13 0 0 0 20 8.069" />
+  <path d="M18.352 3.352a1.205 1.205 0 0 0-1.704 0l-5.296 5.296a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l5.296-5.296a1.205 1.205 0 0 0 0-1.704z" /></symbol>
+    <symbol id="station-icon-swords" viewBox="0 0 24 24"><svg
+  class="lucide lucide-swords"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m13 19 6-6" />
+  <path d="M14.5 17.5 3.586 6.586A2 2 0 0 1 3 5.172V3h2.172a2 2 0 0 1 1.414.586L17.5 14.5" />
+  <path d="m14.828 6.172 2.586-2.586A2 2 0 0 1 18.828 3H21v2.172a2 2 0 0 1-.586 1.414l-2.586 2.586" />
+  <path d="m16 16 4 4" />
+  <path d="m19 21 2-2" />
+  <path d="m5 14 4 4" />
+  <path d="m5 21-2-2" />
+  <path d="M7.5 16.5 4 20" /></symbol>
+    <symbol id="station-icon-x" viewBox="0 0 24 24"><svg
+  class="lucide lucide-x"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 6 6 18" />
+  <path d="m6 6 12 12" /></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="player-shell" id="workspace" hidden>
+    <header class="station-top"><div class="player-rail">
+      <a class="player-brand" href="#players"><svg aria-hidden="true" focusable="false" class="lucide lucide-blocks" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" /><rect x="14" y="2" width="8" height="8" rx="1" /></svg><span>Fieldstation</span></a>
+      <nav aria-label="Workspace"><a href="#players"><svg aria-hidden="true" focusable="false" class="lucide lucide-gamepad-2" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="11" y2="11" /><line x1="8" x2="8" y1="9" y2="13" /><line x1="15" x2="15.01" y1="12" y2="12" /><line x1="18" x2="18.01" y1="10" y2="10" /><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5" /></svg><span>Players</span></a><a href="#visitors"><svg aria-hidden="true" focusable="false" class="lucide lucide-users" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><path d="M16 3.128a4 4 0 0 1 0 7.744" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="9" cy="7" r="4" /></svg><span>Visitors</span></a><a href="#inventory"><svg aria-hidden="true" focusable="false" class="lucide lucide-package" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /><path d="M12 22V12" /><polyline points="3.29 7 12 12 20.71 7" /><path d="m7.5 4.27 9 5.15" /></svg><span>Inventory</span></a><a href="#scripts"><svg aria-hidden="true" focusable="false" class="lucide lucide-terminal" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19h8" /><path d="m4 17 6-6-6-6" /></svg><span>Scripts</span></a><a href="#account"><svg aria-hidden="true" focusable="false" class="lucide lucide-circle-user-round" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.925 20.056a6 6 0 0 0-11.851.001" /><circle cx="12" cy="11" r="4" /><circle cx="12" cy="12" r="10" /></svg><span>Account</span></a></nav>
+      <span id="connection-state" role="status"></span>
+    </div></header>
+    <main id="main" tabindex="-1">
+      <div class="player-content">
+        <ul id="player-detected" class="player-detected" aria-label="Player detections" hidden></ul>
+        <p id="player-detected-announcement" class="visually-hidden" role="status"></p>
+        <section id="players-page" aria-label="Players">
+          <div id="empty-clients" hidden>
+            <header class="workspace-title"><h1 id="empty-title">Players</h1></header>
+            <section class="player-panel blank-station"><span class="empty-mark"><svg aria-hidden="true" focusable="false" class="lucide lucide-gamepad-2" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="11" y2="11" /><line x1="8" x2="8" y1="9" y2="13" /><line x1="15" x2="15.01" y1="12" y2="12" /><line x1="18" x2="18.01" y1="10" y2="10" /><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5" /></svg></span><h2>No clients yet</h2><p>Choose its Minecraft server, account, and installed profile.</p><button id="add-first-client" class="primary" type="button"><svg aria-hidden="true" focusable="false" class="lucide lucide-plus" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>Add client</button></section>
+          </div>
+          <div id="station-grid" class="player-grid">
+            <aside class="client-sidebar" aria-label="Clients and widgets">
+              <section class="player-panel roster" aria-labelledby="roster-title"><header><h2 id="roster-title">Clients</h2><span class="muted" id="roster-count"></span></header><ul id="roster"></ul><button id="add-client" class="quiet" type="button"><svg aria-hidden="true" focusable="false" class="lucide lucide-plus" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>Add client</button></section>
+            </aside>
+            <div class="station-work">
+            <header class="workspace-title"><h1 id="players-title">Players</h1><div class="station-heading-actions"><button id="widget-view" type="button" aria-pressed="false" hidden>Widgets</button><label class="station-picker"><span class="visually-hidden">Selected client</span><select id="mobile-client"></select></label></div></header>
+            <div id="station-outage" class="station-notice" hidden><svg aria-hidden="true" focusable="false" class="lucide lucide-wifi-off" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /><path d="M5 12.859a10 10 0 0 1 5.17-2.69" /><path d="M19 12.859a10 10 0 0 0-2.007-1.523" /><path d="M2 8.82a15 15 0 0 1 4.177-2.643" /><path d="M22 8.82a15 15 0 0 0-11.288-3.764" /><path d="m2 2 20 20" /></svg><div><h2>Dashboard connection interrupted</h2><p id="outage-copy"></p></div><button id="station-reload" type="button">Reload</button></div>
+            <section id="station-unavailable" class="player-panel" hidden><header><h2>Client status</h2><span class="muted">Current</span></header><div class="outage-panel"><dl class="account-facts"><div><dt>Client</dt><dd id="outage-client"></dd></div><div><dt>Process</dt><dd>Unknown</dd></div><div><dt>World</dt><dd>World status unknown</dd></div></dl><p class="muted">Controls are unavailable until the dashboard reconnects.</p></div></section>
+            <div id="station-body">
+            <section class="client-detail" aria-labelledby="active-client-title">
+              <div class="station-draft" aria-hidden="true"><img src="/fieldstation.svg" alt="" width="2280" height="1275"><span>Terrain study <b>01</b></span></div>
+              <div class="client-detail-inner"><p class="station-label">Selected client</p><h2 id="active-client-title">Choose a client</h2>
+              <div class="active-client-states"><span id="active-state" class="status" hidden></span><span id="active-world-status" class="status world-status" hidden></span></div>
+              <p id="active-world-note" class="world-note"></p>
+              <div class="player-controls" id="client-controls" hidden>
+                <button id="rendered-start-afk" type="button" class="primary" hidden>Start AFK</button>
+                <button id="start-client" type="button" class="primary"><svg aria-hidden="true" focusable="false" class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>Start client</button><button id="stop-client" type="button" class="primary"><svg aria-hidden="true" focusable="false" class="lucide lucide-square" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" /></svg>Stop client</button>
+                <details class="client-actions"><summary aria-label="Client actions"><svg aria-hidden="true" focusable="false" class="lucide lucide-ellipsis" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg><span>Client actions</span></summary><div class="client-action-menu"><button id="open-controls" type="button" aria-haspopup="dialog">Controls &amp; scripts</button><button id="respawn-client" type="button">Respawn</button><button id="disconnect-client" type="button">Disconnect</button><button id="mobile-add-client" type="button">Add client</button></div></details>
+              </div>
+              <p id="rendered-start-status" class="muted" role="status" hidden></p>
+            </div></section>
+              <p id="client-recovery" class="client-recovery" role="status" hidden></p>
+            <dl class="client-facts"><div><dt>Configured host</dt><dd id="host-address">Unavailable</dd></div><div><dt>Profile</dt><dd id="active-profile">Unavailable</dd></div><div><dt>Account</dt><dd id="active-account">Unavailable</dd></div><div><dt>Position</dt><dd id="client-position">Unavailable</dd></div></dl>
+            </div>
+            <div class="station-lower">
+              <section class="activity" aria-labelledby="activity-title"><header><h2 id="activity-title">Session activity</h2><span id="activity-client" class="muted"></span></header><ol id="activity-list"></ol></section>
+                            <form id="command-form" class="client-command" aria-labelledby="command-title" hidden>
+                <label id="command-title" for="command-input">Command or chat</label>
+                <div class="command-row"><svg aria-hidden="true" focusable="false" class="lucide lucide-terminal" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19h8" /><path d="m4 17 6-6-6-6" /></svg>
+                  <input id="command-input" name="command" type="text" maxlength="256" placeholder="/help or Hello" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="command-hint">
+                  <button id="send-command" class="primary" type="submit">Send</button>
+                </div>
+                <p id="command-hint" class="muted">Start with / to run a Minecraft command. Other text is sent as chat.</p>
+                <p id="command-status" class="muted" role="status"></p>
+              </form>
+
+            </div>
+            <section id="rendered-camera" class="rendered-camera player-panel" aria-labelledby="rendered-camera-title" hidden>
+              <header><h2 id="rendered-camera-title">Live camera</h2></header>
+              <div class="rendered-camera-body"><img id="rendered-camera-image" alt="The rendered Minecraft camera" hidden>
+                <p id="rendered-camera-status" class="muted">Waiting for an in-world frame.</p></div>
+            </section>
+            <div id="station-telemetry" class="station-telemetry">
+              <div id="client-widgets" class="client-widgets" aria-label="Client widgets" hidden></div>
+              <section id="entity-radar" class="radar-section player-panel fs-radar" aria-labelledby="radar-title"></section>
+            </div>
+            </div>
+          </div>
+        </section>
+        <section id="other-outage" class="station-notice" hidden><div><h2>Dashboard connection interrupted</h2><p>Controls and live data are unavailable until the dashboard reconnects.</p></div><button type="button" id="other-reload">Reload</button></section>
+        <section id="visitors-page" aria-labelledby="visitors-title" hidden>
+          <header class="workspace-title">
+            <div><h1 id="visitors-title">Visitors</h1><p class="muted">Players observed within 32 blocks of a client.</p></div>
+            <span id="visitor-window" class="muted"></span>
+          </header>
+          <div class="visitor-layout">
+            <section class="player-panel visitor-panel" aria-labelledby="visitor-list-title">
+              <header><h2 id="visitor-list-title">Observed players</h2><span id="visitor-count" class="muted"></span></header>
+              <ul id="visitor-list" class="visitor-list" aria-label="Players observed in the last 7 days"></ul>
+            </section>
+            <section class="player-panel visitor-panel" aria-labelledby="visit-log-title">
+              <header><h2 id="visit-log-title">Visit console</h2><span id="visit-count" class="muted"></span></header>
+              <ol id="visit-log" class="visit-log" aria-label="Recorded visits from the last 7 days"></ol>
+            </section>
+          </div>
+          <p class="muted visitor-note">Only usernames and observation times are stored. Visits older than 7 days are removed automatically.</p>
+        </section>
+        <section id="inventory-page" aria-labelledby="inventory-title" hidden>
+          <header class="workspace-title"><div><h1 id="inventory-title">Inventory</h1><p class="muted" id="inventory-client"></p></div><button id="inventory-screen" class="primary" type="button" disabled>Open inventory</button></header>
+          <div id="inventory-notice" class="station-notice" hidden><svg aria-hidden="true" focusable="false" class="lucide lucide-lock" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg><div><h2>Snapshot only</h2><p>The client is not in a world. The last available inventory is read only.</p></div></div>
+          <div class="inventory-work">
+          <section id="inventory-board" class="player-panel inventory-board" aria-label="Minecraft inventory">
+            <header><h2>Inventory slots</h2><span id="inventory-access" class="muted">Read only</span></header>
+            <div class="inventory-layout">
+              <section aria-labelledby="equipment-title"><h2 id="equipment-title">Equipment</h2><div id="equipment-slots" class="inventory-equipment"></div></section>
+              <section aria-labelledby="craft-title"><h2 id="craft-title">Crafting</h2><div id="craft-slots" class="inventory-craft"></div></section>
+              <section class="inventory-wide" aria-labelledby="storage-title"><h2 id="storage-title">Storage</h2><div id="storage-slots" class="inventory-grid"></div></section>
+              <section class="inventory-wide" aria-labelledby="hotbar-title"><h2 id="hotbar-title">Hotbar</h2><div id="hotbar-slots" class="inventory-grid"></div></section>
+            </div>
+            <p id="inventory-inspect" class="muted inventory-inspect" hidden></p>
+          </section>
+          <section class="player-panel inventory-options" aria-label="Slot actions"><header><h2>Slot actions</h2></header><div class="inventory-options-body">
+              <label class="inventory-mode">Slot action
+                <select id="inventory-action"><option value="click">Pick up or place</option><option value="split">Split stack</option><option value="quick">Quick move</option><option value="select">Select hotbar</option></select>
+              </label>
+                            <div id="inventory-cursor" class="inventory-cursor" aria-live="polite">Cursor empty</div>
+            <p id="inventory-hint" class="muted inventory-hint">Open the Minecraft inventory to move items.</p>
+          </div></section></div>
+          <p id="inventory-status" class="muted" role="status"></p>
+        </section>
+        <section id="scripts-page" aria-labelledby="scripts-title" hidden>
+          <header class="workspace-title"><div><h1 id="scripts-title">Scripts</h1><p id="scripts-intro" class="muted">Play a sequence or keep a control held.</p></div><label id="legacy-script-picker" class="script-client-picker">Client <select id="script-client"></select></label></header>
+          <section id="dsmp-afk-panel" class="rendered-afk player-panel" aria-labelledby="dsmp-afk-title" hidden>
+            <header><h2 id="dsmp-afk-title">dsmp afk</h2></header>
+            <div class="rendered-afk-body"><div class="mining-title"><h3>Hold break</h3>
+              <button id="dsmp-afk-toggle" class="hold-switch" type="button" role="switch" aria-checked="false" aria-label="Run dsmp afk" disabled><span aria-hidden="true"></span></button></div>
+              <p class="muted">Keeps your aim and holds Attack only.</p>
+              <p id="dsmp-afk-status" class="muted" role="status">Join a world to start.</p></div>
+          </section>
+          <div id="legacy-script-layout" class="script-layout">
+            <section class="player-panel" aria-labelledby="hold-title">
+              <header><h2 id="hold-title">Hold controls</h2><span class="muted" id="hold-availability"></span></header>
+              <div class="mining-controls hold-controls"><div class="mining-title"><h3>Hold Attack + Use</h3><button id="hold-toggle" class="hold-switch" type="button" role="switch" aria-checked="false" aria-label="Hold Attack and Use" disabled><span aria-hidden="true"></span></button></div>
+              <p id="hold-status" role="status" class="muted">Client controls aren’t ready.</p></div>
+              <div class="mining-controls">
+                <div class="mining-title"><h3>Mining hold</h3><button id="mine-toggle" class="hold-switch" type="button" role="switch" aria-checked="false" aria-label="Hold Attack for mining" disabled><span aria-hidden="true"></span></button></div>
+                <p class="muted" id="aim-status" role="status">Aim data is unavailable.</p>
+                <div class="actions"><button id="aim-down" type="button" disabled>Look down</button><button id="aim-level" type="button" disabled>Look level</button></div>
+              </div>
+            </section>
+            <section class="player-panel" aria-labelledby="sequence-title"><header><h2 id="sequence-title">Sequence editor</h2><span id="sequence-count" class="muted" hidden></span></header><div id="script-editor"></div></section>
+          </div>
+        </section>
+        <section id="account-page" aria-labelledby="account-title" hidden>
+          <header class="workspace-title"><div><h1 id="account-title">Account</h1><p class="muted">Manage the Microsoft accounts used by your clients.</p></div></header>
+          <div id="account-lock" class="station-notice" hidden><svg aria-hidden="true" focusable="false" class="lucide lucide-lock" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg><div><h2>Account changes locked</h2><p>Stop the running client before adding or switching accounts, or manually refreshing a session.</p></div></div>
+          <section class="player-panel account-panel"><header><h2>Minecraft sign-in</h2><span id="account-status" class="status"></span></header>
+            <dl class="account-facts"><div><dt>Default account</dt><dd id="default-account">None</dd></div><div><dt>Saved accounts</dt><dd id="saved-accounts">0</dd></div></dl>
+            <p id="account-message" class="muted"></p><div id="account-device" hidden><code id="device-code" class="device-code"></code><a id="device-link" href="https://www.microsoft.com/link" target="_blank" rel="noopener noreferrer">Open Microsoft sign-in</a></div>
+            <div class="actions account-selection"><label class="account-picker" for="microsoft-account">Saved account <select id="microsoft-account"></select></label><button id="microsoft-select" type="button">Switch account</button></div>
+            <div class="actions"><button id="microsoft-login" type="button" class="primary">Add Microsoft account</button><button id="microsoft-refresh" type="button">Refresh session</button></div>
+            <div class="actions"><button type="button" class="quiet" id="logout">Sign out of dashboard</button></div>
+          </section>
+        </section>
+        <p id="workspace-message" role="status" class="muted"></p>
+      </div>
+    </main>
+  </div>
+  <section class="screen" id="loading" role="status">Loading dashboard…</section>
+  <section id="sign-in" class="station-auth" hidden>
+    <header class="station-auth-top"><a class="player-brand" href="#players"><svg aria-hidden="true" focusable="false" class="lucide lucide-blocks" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" /><rect x="14" y="2" width="8" height="8" rx="1" /></svg><span>Fieldstation</span></a></header>
+    <div class="station-auth-visual" aria-hidden="true"><img src="/fieldstation.svg" alt=""></div>
+    <div class="station-auth-main"><form id="login-form" class="station-auth-card">
+      <header><svg aria-hidden="true" focusable="false" class="lucide lucide-lock" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg><h1>Dashboard sign-in</h1><p>Enter your dashboard password to continue.</p></header>
+      <label for="password">Dashboard password<input id="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary">Sign in</button><p id="login-error" role="alert"></p>
+    </form></div>
+  </section>
+  <dialog id="client-dialog" aria-labelledby="add-title"><form id="add-form">
+    <header><div><p class="station-label">Players</p><h2 id="add-title">Add client</h2></div><button id="close-add" type="button" aria-label="Close"><svg aria-hidden="true" focusable="false" class="lucide lucide-x" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></header>
+    <div class="add-fields"><label>Name<input name="name" required maxlength="48"></label>
+    <label>Microsoft account<select id="add-account" name="account" required></select></label>
+    <label>Minecraft server<input id="add-server" name="server" required maxlength="259" placeholder="example.org:25565" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Installed version and profile<select id="add-profile" name="profile" required></select></label>
+    <p id="add-error" role="alert"></p></div>
+    <footer class="actions"><button type="button" id="cancel-add">Cancel</button><button id="submit-add" type="submit" class="primary"><svg aria-hidden="true" focusable="false" class="lucide lucide-plus" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>Add client</button></footer>
+  </form></dialog>
+</body>
+</html>

@@ -1,0 +1,81 @@
+.fieldstation .fs-radar {
+  container: fs-radar / inline-size; position: relative; padding: 0;
+  border: 1px solid #4c4c4c; border-radius: 2px; background: #101010;
+}
+.fs-radar::before, .fs-radar::after {
+  position: absolute; z-index: 1; width: 11px; height: 11px; content: ''; pointer-events: none;
+}
+.fs-radar::before { inset: -1px auto auto -1px; border-top: 1px solid #ddd; border-left: 1px solid #ddd; }
+.fs-radar::after { inset: auto -1px -1px auto; border-right: 1px solid #ddd; border-bottom: 1px solid #ddd; }
+.fieldstation .fs-radar > .fs-radar-heading { padding: 15px 18px 13px; align-items: end; flex-wrap: nowrap; min-height: 0; }
+.fs-radar .fs-radar-heading h3 { margin-top: 4px; font-size: clamp(24px, 6cqi, 30px); letter-spacing: -.04em; line-height: 1.1; }
+.fs-radar-label, .fs-radar-footer { font: 10px/1.4 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: #aaa; }
+.fs-radar-total { display: flex; gap: 11px; color: #c5c5c5; font: 11px/1.5 var(--mono); text-align: right; white-space: nowrap; }
+.fs-radar-total span + span { padding-left: 11px; border-left: 1px solid var(--line); }
+.fs-radar-filters { display: flex; flex-wrap: wrap; gap: 5px; padding: 9px 17px; border-bottom: 1px solid var(--line); }
+.fs-radar .fs-radar-filters button { min-width: 0; min-height: 40px; border: 1px solid #414141; border-radius: 2px; padding: 0 10px; background: #111; color: #c5c5c5; font: 500 12px/1 var(--ui); }
+.fs-radar .fs-radar-filters button:hover { border-color: #a0a0a0; background: #191919; }
+.fs-radar .fs-radar-filters button[aria-pressed=true] { border-color: #e6e6e6; background: #e6e6e6; color: #111; font-weight: 700; }
+.fs-radar-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 31%); }
+.fs-radar-map {
+  min-width: 0; position: relative; border-right: 1px solid var(--line); display: grid; align-content: start;
+  background: repeating-linear-gradient(0deg, transparent 0 25px, #1c1c1c 25px 26px), repeating-linear-gradient(90deg, #0c0c0c 0 25px, #1c1c1c 25px 26px);
+}
+.fs-radar-map-label { position: absolute; top: 12px; left: 13px; }
+.fs-radar-map-label span { display: block; margin-top: 3px; color: #989898; text-transform: none; letter-spacing: 0; }
+.fs-radar-scope { position: relative; width: min(100%, 370px); aspect-ratio: 1; margin: 4px auto 0; }
+.fieldstation .fs-radar-scope-art, .fs-radar-markers { width: 100%; height: 100%; position: absolute; inset: 0; pointer-events: none; }
+.fs-radar-disc { fill: #151515; }
+.fs-radar-scope-art pattern path { fill: none; stroke: #2a2a2a; stroke-width: .28; }
+.fs-radar-axes { fill: none; stroke: #626262; stroke-width: .26; stroke-dasharray: 1.05; }
+.fs-radar-rings { fill: none; stroke: #3b3b3b; stroke-width: .29; }
+.fs-radar-rings circle:nth-child(2) { stroke: #565656; }
+.fs-radar-rings circle:last-child { stroke: #777; }
+.fs-radar-ticks { stroke: #515151; stroke-width: .27; }
+.fs-radar-tick-major { stroke: #777; }
+.fs-radar-scale, .fs-radar-cardinals { fill: #b2b2b2; font: 3.1px var(--mono); }
+.fs-radar-scale { font-size: 2.8px; }
+.fs-radar-north { fill: #f0f0f0; font-weight: 700; }
+.fs-radar-origin { display: grid; place-items: center; width: 24px; height: 24px; position: absolute; inset: 50% auto auto 50%; color: #f2f2f2; transform: translate(-50%, -50%); }
+.fs-radar-scope[data-live=false] .fs-radar-origin { visibility: hidden; }
+.fs-radar-scope[data-live=false] .fs-radar-scope-art { opacity: .66; }
+.fs-radar-glyph { display: block; width: 17px; height: 17px; flex: none; }
+.fs-radar-origin .fs-radar-glyph { width: 21px; height: 21px; filter: drop-shadow(0 0 3px #080808); }
+.fs-radar .fs-radar-marker {
+  color: #ddd; background: transparent; border: 1px solid transparent; border-radius: 50%; padding: 0; margin: 0;
+  position: absolute; width: 30px; height: 30px; min-height: 0; pointer-events: auto; transform: translate(-50%,-50%); display: grid; place-items: center;
+}
+.fs-radar .fs-radar-marker:active:not(:disabled) { transform: translate(-50%, -50%); }
+.fs-radar-marker > * { pointer-events: none; }
+.fs-radar .fs-radar-marker[data-marker=cluster] { background: #141414; border-color: #868686; font: 650 11px/1 var(--mono); }
+.fs-radar .fs-radar-marker[data-marker=cluster][aria-pressed=true] { background: #101010; }
+.fs-radar .fs-radar-marker[aria-pressed=true] { border-color: #eee; outline: 1px dashed #aaa; outline-offset: 3px; color: #fff; z-index: 1; }
+.fs-radar .fs-radar-marker:hover { border-color: #ddd; color: #fff; }
+.fs-radar button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; z-index: 2; }
+.fs-radar-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; min-height: 36px; border-top: 1px solid var(--line); padding: 7px 10px; background: #111; color: #c3c3c3; font-size: 11px; }
+.fs-radar-legend span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.fs-radar-legend i { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid #888; border-radius: 50%; font: 9px/1 var(--mono); }
+.fs-radar-inspector { min-width: 0; padding: 16px 15px; background: #111; overflow-wrap: anywhere; }
+.fs-radar-inspector h4 { margin: 6px 0 4px; font-size: 21px; line-height: 1.18; letter-spacing: -.035em; }
+.fs-radar-meta { margin: 0 0 13px; color: #b5b5b5; font: 11px/1.55 var(--mono); }
+.fs-radar-items { list-style: none; padding: 0; margin: 0; max-height: 210px; overflow-y: auto; }
+.fs-radar-items li { display: grid; grid-template-columns: 17px minmax(0,1fr) auto; gap: 7px; align-items: center; border-top: 1px solid var(--line); min-height: 36px; padding: 5px 0; font-size: 13px; }
+.fs-radar-items b { color: #bbb; font: 11px/1 var(--mono); }
+.fs-radar-hint { margin: 11px 0 0; color: #b1b1b1; font-size: 12px; }
+.fs-radar-footer { display: flex; gap: 4px 8px; justify-content: space-between; flex-wrap: wrap; padding: 8px 11px; border-top: 1px solid var(--line); font-size: 9px; letter-spacing: .03em; }
+@container fs-radar (max-width: 575px) {
+  .fs-radar-body { grid-template-columns: minmax(0, 1fr); }
+  .fs-radar-map { border-right: 0; border-bottom: 1px solid var(--line); }
+  .fs-radar-inspector { padding: 13px; }
+}
+@container fs-radar (max-width: 430px) {
+  .fieldstation .fs-radar > .fs-radar-heading { padding: 12px 10px 10px; }
+  .fs-radar-total { display: block; font-size: 10px; }
+  .fs-radar-total span { display: block; }
+  .fs-radar-total span + span { padding: 0; border: 0; }
+  .fs-radar-filters { padding-inline: 9px; gap: 4px; }
+  .fs-radar .fs-radar-filters button { min-height: 44px; padding-inline: clamp(4px, 2.2cqi, 9px); }
+  .fs-radar-map-label { display: none; }
+  .fs-radar-legend { gap: 5px 8px; }
+  .fs-radar-legend .fs-radar-glyph { width: 15px; height: 15px; }
+}

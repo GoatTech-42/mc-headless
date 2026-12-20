@@ -183,3 +183,5 @@ HMC_HOME="$PWD/.local-test/home" MC_GDIR="$PWD/.local-test/game" \
 ```
 
 Node listens on all interfaces in this mode, so use a private test machine/firewall. Do not commit `.local-test`, cookie jars or credentials. No game process is launched by `npm start`.
+
+The rendered Fieldstation dashboard and its setup guide are in [rendered-dashboard](rendered-dashboard/INSTALL-RENDERED.md).

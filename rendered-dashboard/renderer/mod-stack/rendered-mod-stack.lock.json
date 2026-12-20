@@ -1,0 +1,368 @@
+{
+  "minecraft": "1.21.11",
+  "java": 21,
+  "fabricLoader": "0.20.1",
+  "mods": [
+    {
+      "id": "cloth-config",
+      "version": "21.11.169",
+      "category": "library",
+      "file": "cloth-config-21.11.169-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/H5PKdRcX/cloth-config-21.11.169-fabric.jar",
+      "size": 1149266,
+      "sha256": "a0a8ecbce599f6f478fb460ab3cd7836a44e2860d75070a5e141117020a690e5",
+      "placement": "jars",
+      "fabric": {
+        "id": "cloth-config",
+        "version": "21.11.169",
+        "depends": {
+          "fabricloader": ">=0.14.0",
+          "minecraft": ">=1.21.9-"
+        }
+      }
+    },
+    {
+      "id": "dashboard-balance",
+      "file": "hmc-dashboard-donut-balance-1.0.0.jar",
+      "sha256": "8b14682e0c49f094a10c0d6c5ba17fe561f16f6d0b093031a1f100f5999f2659",
+      "size": 13855,
+      "placement": "jars",
+      "fabric": {
+        "id": "hmc_dashboard_donut_balance",
+        "version": "1.0.0",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.20.1",
+          "minecraft": "1.21.11",
+          "java": ">=21"
+        }
+      }
+    },
+    {
+      "id": "dashboard-radar",
+      "file": "hmc-dashboard-radar-1.0.0.jar",
+      "sha256": "065d3c827ad8603a29a7ee6a12700fd5c5b6771d4f84dcfd5b35c99ff72c7cde",
+      "size": 26485,
+      "placement": "jars",
+      "fabric": {
+        "id": "hmc_dashboard_radar",
+        "version": "1.0.0",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.20.1",
+          "minecraft": "1.21.11",
+          "java": ">=21",
+          "headlessmc": "3.0.1"
+        }
+      }
+    },
+    {
+      "id": "dashboard-rendered-aim",
+      "file": "hmc-dashboard-rendered-aim-1.0.0.jar",
+      "sha256": "bf73110ecec3d74ce110682288634906696aca3f7ef997eebeb8ba47f343a7d6",
+      "size": 3848,
+      "placement": "jars",
+      "fabric": {
+        "id": "hmc_dashboard_rendered_target",
+        "version": "0.1.0",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.20.1",
+          "minecraft": "1.21.11",
+          "java": ">=21"
+        }
+      }
+    },
+    {
+      "id": "entityculling",
+      "version": "1.12.3",
+      "category": "optimization",
+      "file": "entityculling-fabric-1.12.3-mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/TEVSrwME/entityculling-fabric-1.12.3-mc1.21.11.jar",
+      "size": 1546562,
+      "sha256": "4eabf489a07dfda1cb932c755cf9db4e6a6c71b030e2ebc33e4ba359fe96bdb3",
+      "placement": "jars",
+      "fabric": {
+        "id": "entityculling",
+        "version": "1.12.3",
+        "depends": {
+          "minecraft": "1.21.x",
+          "fabric-api": "*"
+        }
+      }
+    },
+    {
+      "id": "exploitpreventer",
+      "version": "1.2.0",
+      "category": "protection",
+      "file": "ExploitPreventer-1.2.0+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/VdINCTcD/versions/HahSHifq/ExploitPreventer-1.2.0%2B1.21.11.jar",
+      "size": 134081,
+      "sha256": "f7bdcd80b9933cbc0c4220fbe17deaac981c813cd08485105f6e11d200289d24",
+      "placement": "jars",
+      "fabric": {
+        "id": "exploitpreventer",
+        "version": "1.2.0",
+        "environment": "client",
+        "depends": {
+          "java": ">=21",
+          "minecraft": [
+            "1.21.11"
+          ],
+          "fabricloader": "*"
+        }
+      }
+    },
+    {
+      "id": "fabric-api",
+      "version": "0.141.7+1.21.11",
+      "versionId": "aBAd8A8F",
+      "category": "library",
+      "file": "fabric-api-0.141.7+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/aBAd8A8F/fabric-api-0.141.7%2B1.21.11.jar",
+      "source": "https://modrinth.com/mod/fabric-api/version/aBAd8A8F",
+      "sha512": "23758d496268e905b228311dd61fe1c5409323f5ae703d618bce47f50553d1bd882aec218a831079ebf98702646a5f1e12a2c50746a6a1e04c0ddccd8f267487",
+      "size": 2426111,
+      "placement": "jars",
+      "sha256": "63bcf20cf433fd6eade427be0303827b0b84c2bc48669a40037276c5e339c6be",
+      "fabric": {
+        "id": "fabric-api",
+        "version": "0.141.7+1.21.11",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.17.3",
+          "java": ">=21",
+          "minecraft": ">=1.21.11- <1.21.12-"
+        }
+      }
+    },
+    {
+      "id": "fabrishot",
+      "version": "1.16.4",
+      "category": "tool",
+      "file": "fabrishot-1.16.4.jar",
+      "url": "https://cdn.modrinth.com/data/3qsfQtE9/versions/GLPR7u6l/fabrishot-1.16.4.jar",
+      "size": 49098,
+      "sha256": "e14cf73c68555ed46f331bc42fabcb172bfeb4fb5916ceabb5d5005738ac77bd",
+      "placement": "optional",
+      "fabric": {
+        "id": "fabrishot",
+        "version": "1.16.4",
+        "environment": "client",
+        "depends": {
+          "minecraft": ">=1.21.11",
+          "fabric-lifecycle-events-v1": "*",
+          "fabric-key-binding-api-v1": "*"
+        }
+      }
+    },
+    {
+      "id": "ferritecore",
+      "version": "8.2.0",
+      "category": "optimization",
+      "file": "ferritecore-8.2.0-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/Ii0gP3D8/ferritecore-8.2.0-fabric.jar",
+      "size": 80138,
+      "sha256": "f76bd760cbf48280cc7c43180f5089a46235fa24d934a8acf3da04a664c2c715",
+      "placement": "jars",
+      "fabric": {
+        "id": "ferritecore",
+        "version": "8.2.0",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.14.21",
+          "minecraft": ">=1.21.11 <1.22"
+        }
+      }
+    },
+    {
+      "id": "headlessmc",
+      "version": "3.0.1",
+      "category": "tool",
+      "file": "hmc-specifics-1.21.11-3.0.1-fabric-release.jar",
+      "url": "https://github.com/headlesshq/hmc-specifics/releases/download/3.0.1/hmc-specifics-1.21.11-3.0.1-fabric-release.jar",
+      "size": 3434179,
+      "sha256": "91f04a9dd247be13d3826592012842fcdfd86d44a30d05f07df8d7aa8f680d4a",
+      "placement": "jars",
+      "fabric": {
+        "id": "headlessmc",
+        "version": "3.0.1",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.14.19",
+          "minecraft": "~1.21.10",
+          "java": ">=8"
+        }
+      }
+    },
+    {
+      "id": "immediatelyfast",
+      "version": "1.14.4+1.21.11",
+      "category": "optimization",
+      "file": "ImmediatelyFast-Fabric-1.14.4+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/H6kGSQ5g/ImmediatelyFast-Fabric-1.14.4%2B1.21.11.jar",
+      "size": 310833,
+      "sha256": "d483867441c6a865924ca8f299275fb76fc756ce6048ce51773f57ed5d2aaf76",
+      "placement": "jars",
+      "fabric": {
+        "id": "immediatelyfast",
+        "version": "1.14.4+1.21.11",
+        "environment": "client",
+        "depends": {
+          "java": ">=21",
+          "minecraft": "1.21.11",
+          "fabricloader": ">=0.18.0"
+        }
+      }
+    },
+    {
+      "id": "krypton",
+      "version": "0.2.10",
+      "category": "optimization",
+      "file": "krypton-0.2.10.jar",
+      "url": "https://cdn.modrinth.com/data/fQEb0iXm/versions/O9LmWYR7/krypton-0.2.10.jar",
+      "size": 270195,
+      "sha256": "94291d5690a0ced7fe7da7f380fdbdcbe03cdac8ad4227a037866ba7455eff8b",
+      "placement": "jars",
+      "fabric": {
+        "id": "krypton",
+        "version": "0.2.10",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.11.3",
+          "minecraft": ">=1.21"
+        }
+      }
+    },
+    {
+      "id": "lithium",
+      "version": "0.21.4+mc1.21.11",
+      "category": "optimization",
+      "file": "lithium-fabric-0.21.4+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Ow7wA0kG/lithium-fabric-0.21.4%2Bmc1.21.11.jar",
+      "size": 900462,
+      "sha256": "5135c41da5b43cbdcb29424bde65195143ac4084e23834c8eac065942201c78b",
+      "placement": "jars",
+      "fabric": {
+        "id": "lithium",
+        "version": "0.21.4+mc1.21.11",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.15.1",
+          "minecraft": "1.21.11"
+        }
+      }
+    },
+    {
+      "id": "minescript",
+      "version": "5.1",
+      "category": "tool",
+      "file": "minescript-fabric-1.21.11-5.1.jar",
+      "url": "https://cdn.modrinth.com/data/KcpXWngB/versions/vUsiv33x/minescript-fabric-1.21.11-5.1.jar",
+      "size": 1576300,
+      "sha256": "1bdd310a673a8839c1b1f62b6da5c49689b1f04660d862698fce595c77ed1e44",
+      "placement": "optional",
+      "fabric": {
+        "id": "minescript",
+        "version": "5.1",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.18.2",
+          "fabric": "*",
+          "fabric-screen-api-v1": "*",
+          "minecraft": "1.21.11",
+          "java": ">=21"
+        }
+      }
+    },
+    {
+      "id": "norender",
+      "version": "1.0.2,1.21.11",
+      "category": "optimization",
+      "file": "Norender-1.0.2,1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/AUIaOztI/versions/EtNW6bc2/Norender-1.0.2%2C1.21.11.jar",
+      "size": 331287,
+      "sha256": "f9a93153fb2b7cc530a4cf5adf8a55cbee067bb18e0b24193d556c63f0d3db2c",
+      "placement": "optional",
+      "fabric": {
+        "id": "norender",
+        "version": "1.0.2,1.21.11",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.18.3",
+          "fabric": "*",
+          "minecraft": ">=1.21.11"
+        }
+      }
+    },
+    {
+      "id": "reeses-sodium-options",
+      "version": "mc1.21.11-2.2.9+fabric",
+      "versionId": "plO4qIIS",
+      "category": "optimization",
+      "file": "reeses-sodium-options-fabric-2.2.9+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/Bh37bMuy/versions/plO4qIIS/reeses-sodium-options-fabric-2.2.9%2Bmc1.21.11.jar",
+      "source": "https://modrinth.com/mod/reeses-sodium-options/version/plO4qIIS",
+      "sha512": "b69b806e9936857ec4f032edfdfa35c6f6d38c631aa89dc29571eab370af723c0cea2f591d9906b832325613e5950db16b0b6ec9ffec4767743dd7236b270c12",
+      "size": 266268,
+      "placement": "jars",
+      "sha256": "a28298002a41aeb751b45d04b2322986727d900ba25ef7c4ef2211358d395beb",
+      "fabric": {
+        "id": "reeses-sodium-options",
+        "version": "2.2.9+mc1.21.11",
+        "environment": "client",
+        "depends": {
+          "minecraft": "=1.21.11",
+          "sodium": "=0.8.15+mc1.21.11"
+        }
+      }
+    },
+    {
+      "id": "sodium",
+      "version": "mc1.21.11-0.8.15-fabric",
+      "versionId": "YDluZZCl",
+      "category": "optimization",
+      "file": "sodium-fabric-0.8.15+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/YDluZZCl/sodium-fabric-0.8.15%2Bmc1.21.11.jar",
+      "source": "https://modrinth.com/mod/sodium/version/YDluZZCl",
+      "sha512": "3b1b7f8616e65abeff433f7f104b58aa23ae8dc600452bbf44fc31fa384732a5d006df332dfb9784cf2a2eac220fc48ebc7547c023ad564f404a034b4b20fdb5",
+      "size": 1915377,
+      "placement": "jars",
+      "sha256": "ebacdddfc49336bfceea2ce09b8993a4d35708b0d3a1acd409d2fc2d44070026",
+      "fabric": {
+        "id": "sodium",
+        "version": "0.8.15+mc1.21.11",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.16.0",
+          "fabric-block-view-api-v2": "*",
+          "fabric-rendering-fluids-v1": ">=2.0.0",
+          "fabric-resource-loader-v0": "*"
+        }
+      }
+    },
+    {
+      "id": "sodium-extra",
+      "version": "mc1.21.11-0.9.6+fabric",
+      "versionId": "FHJKuXxl",
+      "category": "optimization",
+      "file": "sodium-extra-fabric-0.9.6+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/PtjYWJkn/versions/FHJKuXxl/sodium-extra-fabric-0.9.6%2Bmc1.21.11.jar",
+      "source": "https://modrinth.com/mod/sodium-extra/version/FHJKuXxl",
+      "sha512": "71ab2ff88c5dfcd1908cdda802f4e84c9e5c82187a14c3fc3f8a9841eea80053a68e4e10d142144780198c3c0cfce8872bd64de295ad3d5dde08e068661b6ae3",
+      "size": 487570,
+      "placement": "jars",
+      "sha256": "9ee9257ea2c0766713e3bf42bb1e97f328dcc7e906131e8922c4464c96d2ba1c",
+      "fabric": {
+        "id": "sodium-extra",
+        "version": "0.9.6+mc1.21.11",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.20.1",
+          "sodium": "0.8.15+mc1.21.11",
+          "minecraft": "1.21.11"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="640" viewBox="0 0 1140 640">
+ <defs><pattern id="grid" width="39" height="39" patternUnits="userSpaceOnUse"><path d="M39 0H0v39" fill="none" stroke="#292929"/></pattern><g id="cube" fill="#161616" stroke="#777" stroke-width="1.1"><path d="M0 25 48 0 96 25 48 50z M0 25v29l48 25V50 M96 25v29L48 79V50"/></g></defs>
+ <path fill="#101010" d="M0 0h1140v640H0z"/><path fill="url(#grid)" d="M0 0h1140v640H0z"/>
+ <g transform="translate(330 110)"><use href="#cube" x="144"/><use href="#cube" x="96" y="25"/><use href="#cube" x="192" y="25"/><use href="#cube" x="48" y="50"/><use href="#cube" x="144" y="50"/><use href="#cube" x="240" y="50"/><use href="#cube" y="75"/><use href="#cube" x="96" y="75"/><use href="#cube" x="192" y="75"/><use href="#cube" x="288" y="75"/><use href="#cube" x="48" y="100"/><use href="#cube" x="144" y="100"/><use href="#cube" x="240" y="100"/><use href="#cube" x="96" y="125"/><use href="#cube" x="192" y="125"/><use href="#cube" x="144" y="150"/><use href="#cube" x="144" y="-29"/><use href="#cube" x="192" y="-4"/><use href="#cube" x="96" y="46"/></g>
+</svg>

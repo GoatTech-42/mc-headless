@@ -1,0 +1,43 @@
+{
+  "minecraft": "1.21.11",
+  "fabricLoader": "0.20.1",
+  "java": 21,
+  "mods": [
+    {
+      "slug": "lithium",
+      "version": "mc1.21.11-0.21.4-fabric",
+      "versionPage": "https://modrinth.com/mod/lithium/version/Ow7wA0kG",
+      "metadataUrl": "https://api.modrinth.com/v2/version/Ow7wA0kG",
+      "filename": "lithium-fabric-0.21.4+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Ow7wA0kG/lithium-fabric-0.21.4%2Bmc1.21.11.jar",
+      "sha512": "f14a5c3d2fad786347ca25083f902139694f618b7c103947f2fd067a7c5ee88a63e1ef8926f7d693ea79ed7d00f57317bae77ef9c2d630bf5ed01ac97a752b94"
+    },
+    {
+      "slug": "krypton",
+      "version": "0.2.10",
+      "versionPage": "https://modrinth.com/mod/krypton/version/O9LmWYR7",
+      "metadataUrl": "https://api.modrinth.com/v2/version/O9LmWYR7",
+      "filename": "krypton-0.2.10.jar",
+      "url": "https://cdn.modrinth.com/data/fQEb0iXm/versions/O9LmWYR7/krypton-0.2.10.jar",
+      "sha512": "4dcd7228d1890ddfc78c99ff284b45f9cf40aae77ef6359308e26d06fa0d938365255696af4cc12d524c46c4886cdcd19268c165a2bf0a2835202fe857da5cab"
+    },
+    {
+      "slug": "ferrite-core",
+      "version": "8.2.0-fabric",
+      "versionPage": "https://modrinth.com/mod/ferrite-core/version/Ii0gP3D8",
+      "metadataUrl": "https://api.modrinth.com/v2/version/Ii0gP3D8",
+      "filename": "ferritecore-8.2.0-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/Ii0gP3D8/ferritecore-8.2.0-fabric.jar",
+      "sha512": "3210926a82eb32efd9bcebabe2f6c053daf5c4337eebc6d5bacba96d283510afbde646e7e195751de795ec70a2ea44fef77cb54bf22c8e57bb832d6217418869"
+    },
+    {
+      "slug": "exploitpreventer",
+      "version": "1.2.0+1.21.11",
+      "versionPage": "https://modrinth.com/mod/exploitpreventer/version/HahSHifq",
+      "metadataUrl": "https://api.modrinth.com/v2/version/HahSHifq",
+      "filename": "ExploitPreventer-1.2.0+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/VdINCTcD/versions/HahSHifq/ExploitPreventer-1.2.0%2B1.21.11.jar",
+      "sha512": "463e21d4274121bb05b1ba8e2e30e6155c2e50a3dc5e34dc6cadd68e44e80eb03aaada3d7916e088d9c19414103627566e558d83a9c4d879fb53d9e0f04c884b"
+    }
+  ]
+}

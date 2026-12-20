@@ -1,0 +1,20 @@
+node_modules/
+.dashboard-data/
+dashboard.config.json
+runtime/
+/state/
+.env
+.env.*
+!.env.example
+.npmrc
+dashboard-password.json
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Rendered client runtime artifacts, never part of the source tree.
+renderer/mod-stack/jars/
+renderer/**/__pycache__/
+renderer/local-settings.json
+rendered-local/

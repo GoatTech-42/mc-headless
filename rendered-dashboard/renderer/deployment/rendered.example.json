@@ -1,0 +1,20 @@
+{
+  "stateDir": "/var/lib/minecraft-dashboard-state/headless-client",
+  "runtimeDir": "/run/minecraft-dashboard-rendered",
+  "sessionLock": "/run/minecraft-dashboard-shared/session.lock",
+  "socket": "/run/minecraft-dashboard-shared/control.sock",
+  "launcher": "/usr/local/libexec/headlessmc",
+  "java": "/usr/local/lib/java/temurin-21/bin/java",
+  "profileDir": "/var/lib/minecraft-dashboard-state/headless-client/home/data/profiles",
+  "profile": "approved-rendered-profile",
+  "server": "example.invalid:25565",
+  "display": 273,
+  "gameLog": "/var/lib/minecraft-dashboard-state/headless-client/home/mc/fabric-1.21.11-0.20.1/logs/latest.log",
+  "logConfig": "/usr/local/share/minecraft-dashboard/renderer/deployment/rendered-log4j2.xml",
+  "cameraWorker": "/usr/local/share/minecraft-dashboard/renderer/rendered-camera-capture.py",
+  "cameraDir": "/run/minecraft-dashboard-shared/camera",
+  "modDir": "/var/lib/minecraft-dashboard-state/headless-client/home/mc/fabric-1.21.11-0.20.1/mods",
+  "modLock": "/usr/local/share/minecraft-dashboard/renderer/mod-stack/rendered-mod-stack.lock.json",
+  "balanceHistoryFile": "/var/lib/minecraft-dashboard-state/headless-client/afk-balance.json",
+  "restartVerifiedLocalCrash": false
+}

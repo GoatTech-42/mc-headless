@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN" packages="">
+  <Properties><Property name="logDir">${sys:mch.render.log.dir}</Property></Properties>
+  <Appenders>
+    <Console name="Console" target="SYSTEM_OUT"><PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg%n" /></Console>
+    <RollingRandomAccessFile name="Game" fileName="${logDir}/latest.log" filePattern="${logDir}/game-%i.log.gz" append="true">
+      <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg%n" />
+      <Policies><SizeBasedTriggeringPolicy size="12 MB"/></Policies>
+      <DefaultRolloverStrategy max="1" />
+    </RollingRandomAccessFile>
+  </Appenders>
+  <Loggers><Root level="info"><AppenderRef ref="Console"/><AppenderRef ref="Game"/></Root></Loggers>
+</Configuration>

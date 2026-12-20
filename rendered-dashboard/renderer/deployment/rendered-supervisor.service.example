@@ -1,0 +1,39 @@
+[Unit]
+Description=Owner-only rendered Minecraft client supervisor
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=15min
+StartLimitBurst=3
+
+[Service]
+Type=simple
+# Replace with the dedicated unprivileged account; the dashboard socket
+# mount must be readable by the same UID. The application starts idle.
+User=rendered-service-user
+Group=rendered-service-user
+ExecStart=/usr/bin/node /usr/local/share/minecraft-dashboard/renderer/start-managed-renderer.mjs /etc/minecraft-dashboard/rendered.json
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=12
+KillMode=control-group
+CPUQuota=150%
+MemoryMax=2450M
+MemorySwapMax=0
+TasksMax=140
+UMask=0077
+RuntimeDirectory=minecraft-dashboard-rendered
+RuntimeDirectoryMode=0700
+ProtectHome=yes
+ProtectSystem=strict
+NoNewPrivileges=yes
+PrivateDevices=yes
+# Replace these generic example paths with audited mounts for the one
+# managed account and profile. Never grant host Docker or shell access.
+ReadWritePaths=/var/lib/minecraft-dashboard-state/headless-client /run/minecraft-dashboard-rendered /run/minecraft-dashboard-shared /tmp
+# Both mount ends must already exist. Only this service sees the rendered
+# game directory at the profile path; the legacy client's mods stay independent.
+BindPaths=/var/lib/minecraft-dashboard-rendered-game:/var/lib/minecraft-dashboard-state/headless-client/home/mc
+BindReadOnlyPaths=/var/lib/minecraft-dashboard-rendered-game/fabric-1.21.11-0.20.1/mods:/var/lib/minecraft-dashboard-state/headless-client/home/mc/fabric-1.21.11-0.20.1/mods
+
+[Install]
+WantedBy=multi-user.target

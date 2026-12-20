@@ -1,0 +1,42 @@
+.rendered-afk, .rendered-camera { min-width:0; }
+.rendered-afk { width:min(100%, 640px); }
+.rendered-afk-body, .rendered-camera-body { padding:16px 19px; }
+.rendered-afk .mining-title { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.rendered-afk .mining-title h3 { font-size:15px; }
+.rendered-camera-body { display:grid; gap:8px; }
+.rendered-camera img { display:block; width:100%; height:auto; aspect-ratio:16/9; background:#0b0b0b; object-fit:contain; border:1px solid var(--line); }
+.rendered-camera img[hidden], .rendered-afk[hidden], .rendered-camera[hidden], #legacy-script-layout[hidden], #legacy-script-picker[hidden] { display:none; }
+#rendered-camera-status { overflow-wrap:anywhere; }
+
+/* Focused one-client dashboard. Camera and balance are first-class siblings. */
+.rendered-only :is(.client-sidebar,.station-heading-actions,.client-actions,#command-form) { display:none !important; }
+.rendered-only #station-grid { display:block; }
+.rendered-only .station-work { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:18px; align-items:start; }
+.rendered-only .station-work > .workspace-title { grid-column:1/-1; order:-4; margin:0; }
+.rendered-only :is(#station-body,#station-outage,#station-unavailable) { grid-column:1/-1; order:-3; }
+.rendered-only #station-body .client-detail { min-height:0; margin:0; }
+.rendered-only .client-detail-inner { padding-block:clamp(17px,2vw,26px); }
+.rendered-only .client-detail h2 { font-size:clamp(29px,3.2vw,51px); }
+.rendered-only .client-detail .world-note { margin-block:7px 13px; }
+.rendered-only .client-facts { margin-block:13px 0; }
+.rendered-only .client-facts > div:first-child { display:none; }
+.rendered-only #station-telemetry:not([hidden]) { display:contents; }
+.rendered-only #client-widgets { grid-column:1; order:0; min-width:0; }
+.rendered-only #rendered-camera { grid-column:2; order:1; min-width:0; }
+.rendered-only .station-lower { grid-column:1; order:2; display:block; padding:0; margin:0; }
+.rendered-only #entity-radar { grid-column:2; order:3; margin:0; }
+.rendered-only .rendered-camera img { border-radius:4px; }
+.rendered-only .balance-reading .balance-rate { font-weight:550; margin-top:7px; }
+.rendered-only #rendered-camera-status { margin:0; }
+.rendered-only #inventory-hint { line-height:1.5; }
+@media (max-width:770px) {
+  .rendered-only .station-work { display:flex; flex-direction:column; gap:14px; align-items:stretch; }
+  .rendered-only .client-detail-inner { padding:19px; }
+  .rendered-only .client-detail .world-note { margin-block:7px 12px; }
+  .rendered-only #station-telemetry:not([hidden]) { display:contents; }
+  .rendered-only .client-facts { display:none; }
+  .rendered-only .rendered-camera-body { padding:10px 12px; }
+}
+
+.rendered-only .balance-run-facts { margin-top:8px; color:var(--muted); }
+@media (max-width:770px) { .rendered-only .client-detail-inner { min-height:0 !important; } .rendered-only .station-draft { opacity:.4; } }
