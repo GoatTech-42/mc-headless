@@ -4,6 +4,7 @@ function createRenderedFleet() {
   const formatMiB = value => value == null ? '—' : value >= 1024 ? `${(value / 1024).toFixed(1)} GB` : `${Math.round(value)} MB`;
   const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   let panel, cards, hostText, loginPanel, loginBody, lastState, lastHelpers, loginPoll, telemetryPoll, cardMap = new Map(), images = new Map(), loginTimer;
+  let codeCountdown, codeDeadline, browserDeadline;
 
   function ensurePanel() {
     if (panel) return panel;
@@ -238,8 +239,26 @@ function createRenderedFleet() {
     }
   }
 
+  function paintCodeCountdown(view) {
+    clearInterval(codeCountdown);
+    const timer = loginBody.querySelector('#fleet-code-countdown');
+    if (!timer) { codeDeadline = undefined; browserDeadline = undefined; return; }
+    const end = performance.now() + view.remainingMs;
+    browserDeadline = codeDeadline === view.expiresAt ? Math.min(browserDeadline, end) : end;
+    codeDeadline = view.expiresAt;
+    const tick = () => {
+      const total = Math.max(0, Math.ceil((browserDeadline - performance.now()) / 1000));
+      const label = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+      if (timer.textContent !== label) timer.textContent = label;
+      if (!total || loginPanel.hidden) clearInterval(codeCountdown);
+    };
+    codeCountdown = setInterval(tick, 250);
+    tick();
+  }
+
   function paintLogin(view, helpers) {
     if (!loginPanel) return;
+    clearInterval(codeCountdown);
     loginPanel.hidden = false;
     if (view.state === 'idle' && !view.code && view.message && loginPanel.dataset.done === '1') {
       loginBody.innerHTML = `<div class="fleet-login-row"><strong>Done.</strong><span>${escapeHtml(view.message)}</span><button type="button" id="fleet-login-close">Close</button></div>`;
@@ -253,15 +272,19 @@ function createRenderedFleet() {
     const code = view.code ? `<div class="fleet-code-row"><code>${escapeHtml(view.code)}</code><button type="button" id="fleet-copy-code">Copy code</button></div>` : '';
     const link = view.link ? `<p><a href="${escapeHtml(view.link)}" target="_blank" rel="noopener noreferrer">Open Microsoft sign-in link</a> <button type="button" id="fleet-copy-link">Copy link</button></p>` : '';
     const busy = ['starting', 'waiting', 'provisioning'].includes(view.state);
+    const canCancel = view.state === 'starting' || view.state === 'waiting';
+    const countdown = view.state === 'waiting' && !!view.code && Number.isSafeInteger(view.expiresAt) && Number.isSafeInteger(view.remainingMs);
     loginBody.innerHTML = `
       <div class="fleet-login-card">
         <div class="fleet-login-head"><strong>Add a Minecraft account</strong>
-          ${busy ? '<button type="button" id="fleet-login-cancel">Cancel</button>' : '<button type="button" id="fleet-login-close">Close</button>'}</div>
+          ${canCancel ? '<button type="button" id="fleet-login-cancel">Cancel</button>' : busy ? '' : '<button type="button" id="fleet-login-close">Close</button>'}</div>
         <p class="fleet-login-msg">${escapeHtml(view.message || (busy ? 'Waiting for Microsoft device sign-in…' : ''))}</p>
         ${code}${link}
+        ${countdown ? '<p class="fleet-login-hint">Fieldstation wait time: <strong id="fleet-code-countdown" role="timer"></strong>. Microsoft may expire the code sooner.</p>' : ''}
         ${view.state === 'waiting' ? '<p class="fleet-login-hint">Open the link, enter the code, and approve with the Microsoft account you want farming. The dashboard creates and starts its slot automatically.</p>' : ''}
         ${view.state === 'error' ? `<p class="fleet-login-error">${escapeHtml(view.message || 'Sign-in failed.')}</p>` : ''}
       </div>`;
+    paintCodeCountdown(view);
     const close = loginBody.querySelector('#fleet-login-close');
     if (close) close.onclick = () => { loginPanel.hidden = true; panel.querySelector('#fleet-add').disabled = false; };
     const cancel = loginBody.querySelector('#fleet-login-cancel');
@@ -294,7 +317,7 @@ function createRenderedFleet() {
     lastState = state; lastHelpers = helpers;
     const enabled = Boolean(state?.host?.fleet);
     panel.hidden = !enabled;
-    if (!enabled) { clearTimeout(loginTimer); return; }
+    if (!enabled) { clearTimeout(loginTimer); clearInterval(codeCountdown); return; }
     const clients = (state.clients ?? []).filter(client => client.engine === 'rendered');
     // Remove stale cards.
     const ids = new Set(clients.map(client => client.id));
