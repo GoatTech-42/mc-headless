@@ -65,6 +65,7 @@ function createRenderedFleet() {
   }
 
   function flowLabel(client) {
+    if (client.status === 'Waiting') return client.waitingReason ? `Queued · ${client.waitingReason}` : 'Queued · waiting for RAM';
     if (client.status !== 'Running') return client.status === 'Stopped' ? 'Offline' : client.status;
     if (client.afk?.active) return 'Earning · attack held';
     if (client.afk?.flow === 'waiting-for-world-and-target') return 'Waiting for chest + axe';
@@ -156,6 +157,8 @@ function createRenderedFleet() {
     if (client.afk?.active) {
       button('Stop AFK', 'rendered-afk-stop', 'fleet-btn-stop');
       button('Refresh arm', 'rendered-afk-start', 'quiet');
+    } else if (client.status === 'Waiting') {
+      const busy = document.createElement('button'); busy.type = 'button'; busy.disabled = true; busy.textContent = 'Queued for RAM'; busy.title = client.waitingReason || 'Starts automatically when RAM is available'; actions.append(busy);
     } else if (client.afk?.flow === 'waiting-for-world-and-target') {
       const busy = document.createElement('button'); busy.type = 'button'; busy.disabled = true; busy.textContent = 'Arming…'; actions.append(busy);
     } else {
@@ -305,7 +308,8 @@ function createRenderedFleet() {
     } else {
       hostText.textContent = `fleet ${formatMiB(fleetMemory)}`;
     }
-    panel.querySelector('#fleet-memory-label').textContent = `Server RAM · ${clients.length}/${state.host?.maxSlots ?? '?'} slots`;
+    const running = clients.filter(client => client.status === 'Running').length;
+    panel.querySelector('#fleet-memory-label').textContent = `Server RAM · ${clients.length} account${clients.length === 1 ? '' : 's'} · ${running} running`;
     if (!loginPoll) loginPoll = setInterval(() => void pollLogin(), 3000);
     if (!telemetryPoll) telemetryPoll = setInterval(() => void pollTelemetry(), 9000);
     if (!panel.dataset.primed) { panel.dataset.primed = '1'; setTimeout(() => void pollTelemetry(), 250); }

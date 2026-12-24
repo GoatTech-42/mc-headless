@@ -6,6 +6,7 @@ import { dirname, isAbsolute, join, normalize } from 'node:path';
 import { spawn } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 import { parseProxyUrl, proxyView, validateProxy } from './rendered-proxy.mjs';
+import { DEFAULT_MEMORY_HEADROOM_MIB, admitSlot } from './rendered-fleet-memory.mjs';
 
 const absolute = p => typeof p === 'string' && isAbsolute(p) && normalize(p) === p && !p.includes('\0');
 const USERNAME = /^[A-Za-z0-9_]{3,16}$/;
@@ -73,7 +74,8 @@ function validateConfig(c) {
   }
   if (!absolute(c.primary?.socket) || !absolute(c.primary?.stateDir) || !absolute(c.primary?.cgroup)) throw new Error('Configure the primary rendered slot paths.');
   if (!USERNAME.test(c.primary?.username ?? '') || !SLOT_ID.test(c.primary?.username?.toLowerCase() ?? '')) throw new Error('Invalid primary slot username.');
-  if (!Number.isInteger(c.maxSlots) || c.maxSlots < 1 || c.maxSlots > 32) throw new Error('Invalid fleet maxSlots.');
+  if (c.maxSlots !== undefined && (!Number.isInteger(c.maxSlots) || c.maxSlots < 1)) throw new Error('Invalid legacy fleet maxSlots.');
+  if (c.memoryHeadroomMiB !== undefined && (!Number.isInteger(c.memoryHeadroomMiB) || c.memoryHeadroomMiB < 0 || c.memoryHeadroomMiB > 16384)) throw new Error('Invalid fleet memoryHeadroomMiB.');
   if (!Number.isInteger(c.displayBase) || c.displayBase < 100 || c.displayBase > 3900) throw new Error('Invalid fleet displayBase.');
   if (!Number.isInteger(c.slotMemoryMaxMiB) || c.slotMemoryMaxMiB < 512 || c.slotMemoryMaxMiB > 32768) throw new Error('Invalid fleet slotMemoryMaxMiB.');
   if (!Number.isInteger(c.primaryMemoryMaxMiB) || c.primaryMemoryMaxMiB < 512) throw new Error('Invalid fleet primaryMemoryMaxMiB.');
@@ -273,7 +275,6 @@ async function createSlot(username, sourceData) {
   if (!USERNAME.test(username) || !SLOT_ID.test(id)) throw new Error('Invalid Minecraft username.');
   const existing = slots.find(item => item.id === id);
   if (existing) return existing;
-  if (allSlots().length >= config.maxSlots) throw new Error(`Fleet is at its configured limit of ${config.maxSlots} slots.`);
   const usedDisplays = new Set(allSlots().map(item => item.display));
   let display = config.displayBase;
   while (usedDisplays.has(display)) display++;
@@ -314,7 +315,14 @@ async function slotStatus(slot) {
 }
 
 async function startSlot(slot) {
-  if (slot.primary || shuttingDown || slot.proc || slot.stopping) return;
+  if (slot.primary || shuttingDown || slot.proc || slot.stopping) return { ok: true };
+  const admission = await slotAdmission().catch(() => ({ ok: false, reason: 'Waiting for RAM telemetry.' }));
+  if (!admission.ok) {
+    if (slot.startBlocked !== admission.reason) console.log(`Fleet slot ${slot.id} waiting: ${admission.reason}`);
+    slot.startBlocked = admission.reason;
+    return admission;
+  }
+  slot.startBlocked = null;
   const paths = slotPaths(slot);
   await rm(paths.runtimeDir, { recursive: true, force: true });
   await mkdir(paths.runtimeDir, { recursive: true, mode: 0o700 });
@@ -329,10 +337,12 @@ async function startSlot(slot) {
       setTimeout(() => { if (!shuttingDown && !slot.stopping && slots.includes(slot)) void startSlot(slot).catch(error => console.warn(`Fleet slot ${slot.id} restart failed: ${error.message}`)); }, 5000).unref();
     }
   });
+  return { ok: true };
 }
 
 async function stopSlotProcess(slot, timeoutMs = 20_000) {
   if (slot.primary) return;
+  slot.startBlocked = null;
   slot.stopping = true;
   const child = slot.proc;
   if (child && child.exitCode === null) {
@@ -406,11 +416,33 @@ async function hostMemory() {
   };
 }
 
+async function cgroupAvailableMiB() {
+  try {
+    const max = (await readFile('/sys/fs/cgroup/memory.max', 'utf8')).trim();
+    if (max === 'max') return null;
+    const cap = Number(max);
+    const current = Number((await readFile('/sys/fs/cgroup/memory.current', 'utf8')).trim());
+    if (!Number.isFinite(cap) || !Number.isFinite(current)) return null;
+    return Math.max(0, Math.ceil((cap - current) / 1048576));
+  } catch { return null; }
+}
+
+async function slotAdmission() {
+  const host = await hostMemory();
+  return admitSlot({
+    hostAvailableMiB: host.availableMiB,
+    cgroupAvailableMiB: await cgroupAvailableMiB(),
+    slotMemoryMaxMiB: config.slotMemoryMaxMiB,
+    headroomMiB: config.memoryHeadroomMiB ?? DEFAULT_MEMORY_HEADROOM_MIB,
+  });
+}
+
 async function fleetStatus() {
   const out = await Promise.all(allSlots().map(async slot => {
-    const view = await slotStatus(slot);
+    const waiting = !slot.primary && !slot.proc && Boolean(slot.startBlocked);
+    const view = waiting ? null : await slotStatus(slot);
     const ready = Boolean(view && Number.isSafeInteger(view.sampledAt) && Date.now() - view.sampledAt < 9000);
-    const status = ['Stopped', 'Starting', 'Running', 'Stopping', 'Error'].includes(view?.status) ? view.status : 'Error';
+    const status = waiting ? 'Waiting' : ['Stopped', 'Starting', 'Running', 'Stopping', 'Error'].includes(view?.status) ? view.status : 'Error';
     return {
       id: slot.id, name: slot.name, username: slot.username, profile: slot.profile, primary: slot.primary === true,
       status, sampledAt: Number.isSafeInteger(view?.sampledAt) ? view.sampledAt : 0,
@@ -421,14 +453,19 @@ async function fleetStatus() {
       proxy: proxyView(slot.proxy),
       memoryMiB: await slotMemoryMiB(slot), memoryMaxMiB: slot.memoryMaxMiB,
       processAlive: slot.primary ? ready : Boolean(slot.proc && slot.proc.exitCode === null),
+      ...(waiting ? { waitingReason: slot.startBlocked } : {}),
     };
   }));
-  return { slots: out, host: await hostMemory(), maxSlots: config.maxSlots, server: config.server };
+  return { slots: out, host: await hostMemory(), server: config.server };
 }
 
 async function autoAfkSweep() {
   if (shuttingDown) return;
   const now = Date.now();
+  for (const slot of allSlots()) {
+    if (slot.primary || slot.proc || slot.stopping || !slot.startBlocked || shuttingDown) continue;
+    await startSlot(slot).catch(error => console.warn(`Fleet slot ${slot.id} start retry failed: ${error.message}`));
+  }
   for (const slot of allSlots()) {
     if (slot.autoAfk === false || slot.stopping) continue;
     const view = await slotStatus(slot);
@@ -493,7 +530,6 @@ async function beginLogin() {
           if (child.exitCode === null) { try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch {} } }
           if (login.state !== 'provisioning') return;
           const existingSlot = slots.find(item => item.id === username.toLowerCase()) || (primarySlot().id === username.toLowerCase() ? primarySlot() : null);
-          if (!existingSlot && allSlots().length >= config.maxSlots) throw new Error(`Fleet is at its configured limit of ${config.maxSlots} slots.`);
           const slot = existingSlot ?? await createSlot(username, loginData);
           if (existingSlot) {
             if (slot.primary) primaryAutoAfk = true;

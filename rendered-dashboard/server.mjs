@@ -298,10 +298,11 @@ export async function createDashboard({ config: settings, dataDir, credential, c
     try { return await fleet.status(); } catch { return null; }
   }
   function fleetClient(slot, ready) {
-    const state = ['Stopped','Starting','Running','Stopping','Error'].includes(slot.status) ? slot.status : 'Error';
+    const state = ['Stopped','Starting','Waiting','Running','Stopping','Error'].includes(slot.status) ? slot.status : 'Error';
     return {
       id: `rendered-${slot.id}`, engine: 'rendered', slotId: slot.id, name: slot.name || slot.username || slot.id,
       account: slot.username || slot.name, profile: slot.profile || 'Approved rendered profile', status: state,
+      ...(slot.waitingReason ? { waitingReason: slot.waitingReason } : {}),
       controlAvailable: ready, inWorld: ready && state === 'Running' ? slot.inWorld === true : null,
       cameraReady: ready && slot.cameraReady === true, afk: ready && slot.afk ? slot.afk : undefined,
       primary: slot.primary === true,
@@ -526,7 +527,7 @@ export async function createDashboard({ config: settings, dataDir, credential, c
         servers: game?.servers ?? [], account: accounts.stateFor?.(session.id) ?? accounts.state,
         clients, backups: game?.backups ?? [], alerts: game?.alerts ?? [],
         host: { renderedOnly, maxRamMiB: game?.maxRamMiB, dashboardUrl: expected, name: hostname(), ...(cosmos ? { authMode: 'cosmos' } : {}),
-          ...(fleetStatus ? { fleet: true, maxSlots: fleetStatus.maxSlots, hostMemory: fleetStatus.host, server: fleetStatus.server } : {}) }
+          ...(fleetStatus ? { fleet: true, hostMemory: fleetStatus.host, server: fleetStatus.server } : {}) }
       });
     }
     if (request.method === 'GET' && url.pathname === '/api/client-options') {
