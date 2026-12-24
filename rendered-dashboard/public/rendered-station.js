@@ -14,7 +14,7 @@ function createRenderedStation({ action }) {
   function refreshFrame() {
     if (camera.hidden || document.hidden || !current?.cameraReady) return;
     requestedAt = Date.now();
-    image.src = `/api/rendered-camera?frame=${requestedAt}`;
+    image.src = `/api/rendered-camera?frame=${requestedAt}&client=${encodeURIComponent(current?.id ?? "")}`;
   }
   function hideCamera() {
     clearInterval(cycle); cycle = undefined;

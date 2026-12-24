@@ -18,6 +18,7 @@ import { Game } from './game.mjs';
 import { readOwnerCamera } from './rendered-camera.mjs';
 import { readRenderedInventory } from './rendered-inventory.mjs';
 import { askRendered, askRenderedChat, chatInput } from './rendered-control-protocol.mjs';
+import { createFleetClient } from './rendered-fleet-protocol.mjs';
 import { tryAcquireGameSession } from './rendered-session-lock.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -226,6 +227,8 @@ async function cosmosConfig(env) {
 export async function createDashboard({ config: settings, dataDir, credential, cosmos = null, game: fixtureGame, accounts: fixtureAccounts, rendered: fixtureRendered, now = Date.now, idleMs = 30 * 60_000 }) {
   const config = validateConfig(settings);
   if (config.renderedControlSocket && (!cosmos || !config.renderedSessionLock)) throw new Error('Rendered control requires Cosmos and a shared account lock.');
+  const fleet = config.renderedFleetSocket ? createFleetClient(config.renderedFleetSocket) : null;
+  if (fleet && !cosmos) throw new Error('Rendered fleet control requires Cosmos.');
   const renderedDriver = fixtureRendered ?? (config.renderedControlSocket ? {
     status:()=>askRendered(config.renderedControlSocket),
     action:op=>askRendered(config.renderedControlSocket,op),
@@ -278,19 +281,65 @@ export async function createDashboard({ config: settings, dataDir, credential, c
 
   const renderedId = 'rendered-primary';
   const pinnedRenderLabel=typeof config.renderedClientName==='string' && config.renderedClientName.trim().length>0 && config.renderedClientName.trim().length<=48 && !/[\x00-\x1f\x7f]/.test(config.renderedClientName)?config.renderedClientName.trim():'Rendered client';
-  const hasRendered = Boolean(cosmos && renderedDriver);
+  const hasRendered = Boolean(cosmos && (renderedDriver || fleet));
   const renderedOnly=config.renderedOnly===true;
   if(renderedOnly&&!hasRendered)throw new Error('Rendered-only mode requires the private owner broker.');
+  const fleetRoot = typeof config.renderedFleetRoot==='string' && config.renderedFleetRoot.length ? config.renderedFleetRoot : null;
+  if (fleet && !fleetRoot) throw new Error('Rendered fleet mode requires renderedFleetRoot.');
+  const fleetPrimaryId = fleet ? String(config.renderedFleetPrimary || 'x3xa') : null;
   let launchChange = false;
-  async function renderedClient() {
-    if (!hasRendered) return null;
+  function fleetSlotId(clientId) {
+    if (typeof clientId !== 'string') return null;
+    if (clientId === renderedId && fleet) return String(config.renderedFleetPrimary || 'x3xa');
+    return clientId.startsWith('rendered-') ? clientId.slice('rendered-'.length) : null;
+  }
+  async function fleetData() {
+    if (!fleet) return null;
+    try { return await fleet.status(); } catch { return null; }
+  }
+  function fleetClient(slot, ready) {
+    const state = ['Stopped','Starting','Running','Stopping','Error'].includes(slot.status) ? slot.status : 'Error';
+    return {
+      id: `rendered-${slot.id}`, engine: 'rendered', slotId: slot.id, name: slot.name || slot.username || slot.id,
+      account: slot.username || slot.name, profile: slot.profile || 'Approved rendered profile', status: state,
+      controlAvailable: ready, inWorld: ready && state === 'Running' ? slot.inWorld === true : null,
+      cameraReady: ready && slot.cameraReady === true, afk: ready && slot.afk ? slot.afk : undefined,
+      primary: slot.primary === true,
+      autoAfk: slot.autoAfk !== false, memoryMiB: Number.isFinite(slot.memoryMiB) ? slot.memoryMiB : null,
+      memoryMaxMiB: Number.isFinite(slot.memoryMaxMiB) ? slot.memoryMaxMiB : null,
+    };
+  }
+  async function renderedClients(data) {
+    if (!hasRendered) return [];
+    if (fleet) {
+      const status = data === undefined ? await fleetData() : data;
+      if (status && Array.isArray(status.slots)) {
+        return status.slots.map(slot => {
+          const ready = Boolean(Number.isSafeInteger(slot.sampledAt) && now() - slot.sampledAt >= 0 && now() - slot.sampledAt < 9_000);
+          return fleetClient(slot, ready);
+        });
+      }
+      // Fleet socket unavailable: keep the primary visible through its direct socket.
+      if (!renderedDriver || typeof renderedDriver.status !== 'function') return [];
+      let view;
+      try { view = await renderedDriver.status(); } catch { view = null; }
+      const state = ['Stopped','Starting','Running','Stopping','Error'].includes(view?.status) ? view.status : 'Error';
+      const ready = Boolean(view && Number.isSafeInteger(view.sampledAt) && now() - view.sampledAt >= 0 && now() - view.sampledAt < 9_000);
+      return [{ id: `rendered-${fleetPrimaryId}`, engine: 'rendered', slotId: fleetPrimaryId, primary: true,
+        name: pinnedRenderLabel, account: fleetPrimaryId, profile: 'Approved rendered profile', status: state,
+        controlAvailable: ready, inWorld: ready && state === 'Running' ? view.inWorld === true : null,
+        cameraReady: ready && view.cameraReady === true, afk: ready && view.afk ? view.afk : undefined }];
+    }
     let view;
     try { view = await renderedDriver.status(); } catch { view = null; }
     const state = ['Stopped','Starting','Running','Stopping','Error'].includes(view?.status) ? view.status : 'Error';
     const ready = Boolean(view && Number.isSafeInteger(view.sampledAt) && now() - view.sampledAt >= 0 && now() - view.sampledAt < 9_000);
-    return { id:renderedId, engine:'rendered', name:pinnedRenderLabel, profile:'Approved rendered profile', status:state,
+    return [{ id:renderedId, engine:'rendered', name:pinnedRenderLabel, profile:'Approved rendered profile', status:state,
       controlAvailable:ready, inWorld:ready && state==='Running' ? view.inWorld===true : null,
-      cameraReady:ready && view.cameraReady===true, afk:ready && view.afk ? view.afk : undefined };
+      cameraReady:ready && view.cameraReady===true, afk:ready && view.afk ? view.afk : undefined }];
+  }
+  async function renderedClient() {
+    return (await renderedClients())[0] ?? null;
   }
   async function reconcileLegacyLease() {
     if (!legacyLease || leaseRelease || launchChange) return;
@@ -302,6 +351,7 @@ export async function createDashboard({ config: settings, dataDir, credential, c
     await leaseRelease;
   }
   async function managedAccount(input, session) {
+    if (fleet) throw problem(409,'Use the fleet account control to add an account.');
     if (!hasRendered) return accounts.action(input,session);
     if (launchChange || legacyLease) throw problem(409,'A client or account operation is active.');
     launchChange=true;
@@ -318,6 +368,17 @@ export async function createDashboard({ config: settings, dataDir, credential, c
   }
   async function managedAction(input, session, clientOperation) {
     if (!hasRendered) return clientOperation ? accounts.client(input) : accounts.input(input,session);
+    if (fleet) {
+      const slotId = typeof input?.id === 'string' && input.id.startsWith('rendered-') ? input.id.slice('rendered-'.length) : null;
+      const allowed = clientOperation ? { start: 'start', stop: 'stop' } : { 'rendered-start-afk': 'start-afk', 'rendered-afk-start': 'afk-start', 'rendered-afk-stop': 'afk-stop' };
+      if (!slotId || !Object.hasOwn(allowed, input?.action) || Object.keys(input).some(key => !['id', 'action'].includes(key))) throw problem(400, 'Choose a fleet client action.');
+      const op = allowed[input.action];
+      if (['start', 'start-afk', 'afk-start'].includes(op) && accounts.clients.some(client => client.recovered || !['Stopped', 'Error'].includes(client.status))) {
+        throw problem(409, 'Stop the legacy client before starting the rendered client.');
+      }
+      try { return await fleet.action(slotId, op); }
+      catch (error) { throw problem(503, error.message || 'The rendered fleet did not accept the action.'); }
+    }
     if(renderedOnly && input?.id!==renderedId)throw problem(404,'Only the managed rendered client is available.');
     if (launchChange) throw problem(409, 'A client change is already pending.');
     launchChange=true;
@@ -458,24 +519,38 @@ export async function createDashboard({ config: settings, dataDir, credential, c
     if (!session && cosmos && request.method === 'GET' && url.pathname === '/api/state') session = issueSession(response);
     if (!session) throw problem(401, 'Sign in to continue. Your unsent command stays in this tab.');
     if (request.method === 'GET' && url.pathname === '/api/state') {
-      const external = await renderedClient();
+      const fleetStatus = await fleetData();
+      const external = await renderedClients(fleetStatus);
+      const clients = fleet ? external : external.length ? (renderedOnly ? external : [...external, ...accounts.clients]) : accounts.clients;
       return json(response, 200, {
         servers: game?.servers ?? [], account: accounts.stateFor?.(session.id) ?? accounts.state,
-        clients: external ? (renderedOnly?[external]:[external,...accounts.clients]) : accounts.clients, backups: game?.backups ?? [], alerts: game?.alerts ?? [],
-        host: { renderedOnly, maxRamMiB: game?.maxRamMiB, dashboardUrl: expected, name: hostname(), ...(cosmos ? { authMode: 'cosmos' } : {}) }
+        clients, backups: game?.backups ?? [], alerts: game?.alerts ?? [],
+        host: { renderedOnly, maxRamMiB: game?.maxRamMiB, dashboardUrl: expected, name: hostname(), ...(cosmos ? { authMode: 'cosmos' } : {}),
+          ...(fleetStatus ? { fleet: true, maxSlots: fleetStatus.maxSlots, hostMemory: fleetStatus.host, server: fleetStatus.server } : {}) }
       });
     }
     if (request.method === 'GET' && url.pathname === '/api/client-options') {
       return json(response, 200, renderedOnly?{profiles:[],defaultServer:''}:await accounts.clientOptions?.() ?? { profiles: [], defaultServer: '' });
     }
     if (request.method === 'GET' && url.pathname === '/api/rendered-chat') {
+      if (fleet) {
+        const slotId = fleetSlotId(url.searchParams.get('client'));
+        if (!slotId) throw problem(404, 'Fleet client not found.');
+        return json(response, 200, await fleet.chat(slotId).catch(() => ({ state: 'unavailable' })));
+      }
       if (!cosmos || !hasRendered || typeof renderedDriver.chat!=='function') throw problem(404,'Private chat is unavailable.');
       return json(response,200,await renderedDriver.chat().catch(()=>({state:'unavailable'})));
     }
     if (request.method === 'GET' && url.pathname === '/api/rendered-camera') {
       // Only the existing authority check and signed-in session above can reach this owner route.
-      if (!cosmos || !config.renderedCameraDir) throw problem(404, 'The rendered camera is not enabled.');
-      const frame = await readOwnerCamera(config.renderedCameraDir, now());
+      let cameraDir = config.renderedCameraDir;
+      if (fleet) {
+        const slotId = fleetSlotId(url.searchParams.get('client'));
+        if (!slotId || !/^[a-z0-9_]{3,16}$/.test(slotId)) throw problem(404, 'The rendered camera is not enabled.');
+        cameraDir = slotId === fleetPrimaryId ? config.renderedCameraDir : join(fleetRoot, 'slots', slotId, 'camera');
+      }
+      if (!cosmos || !cameraDir) throw problem(404, 'The rendered camera is not enabled.');
+      const frame = await readOwnerCamera(cameraDir, now());
       if (!frame) throw problem(404, 'The rendered camera has no fresh in-world frame.');
       response.writeHead(200, {
         'content-type': 'image/jpeg', 'content-length': frame.bytes.length, 'cache-control': 'no-store',
@@ -486,7 +561,20 @@ export async function createDashboard({ config: settings, dataDir, credential, c
     }
     if (request.method === 'GET' && url.pathname === '/api/client-telemetry') {
       const id=url.searchParams.get('client');
-      if (hasRendered && id===renderedId) {
+      const fleetId = fleet ? fleetSlotId(id) : null;
+      if (fleet && fleetId) {
+        let telemetry; try { telemetry = await fleet.telemetry(fleetId); } catch { telemetry = null; }
+        const logDir = fleetId === fleetPrimaryId ? config.renderedInventoryLogs : join(fleetRoot, 'slots', fleetId, 'home', 'mc', 'fabric-1.21.11-0.20.1', 'logs');
+        const inventory=telemetry?.radar?.connected?await readRenderedInventory(logDir,now()):null;
+        const radar=inventory?{...telemetry.radar,inventory}:telemetry?.radar??null;
+        const money=telemetry?.donutBalance;
+        const events=Number.isSafeInteger(money?.startedAt)?[
+          ...(Number.isSafeInteger(money.endedAt)?[{time:money.endedAt,message:'AFK ended'}]:[]),
+          {time:money.startedAt,message:'AFK started · Attack only'}]:[];
+        return json(response,200,{host:null,radar,donutBalance:money??null,detections:[],events});
+      }
+      if (fleet && !fleetId) throw problem(404, 'Fleet client not found.');
+      if (hasRendered && !fleet && id===renderedId) {
         const telemetry=await renderedDriver.telemetry();
         const inventory=telemetry?.radar?.connected?await readRenderedInventory(config.renderedInventoryLogs,now()):null;
         const radar=inventory?{...telemetry.radar,inventory}:telemetry?.radar??null;
@@ -497,6 +585,10 @@ export async function createDashboard({ config: settings, dataDir, credential, c
         return json(response,200,{host:null,radar,donutBalance:money??null,detections:[],events});
       }
       return json(response, 200, accounts.telemetry(id));
+    }
+    if (request.method === 'GET' && url.pathname === '/api/fleet/login') {
+      if (!fleet) throw problem(404, 'Fleet login is not enabled.');
+      return json(response, 200, await fleet.loginStatus().catch(error => ({ state: 'error', message: error.message })));
     }
     if (request.method === 'GET' && url.pathname === '/api/visitors') {
       return json(response, 200, accounts.visitorLog?.() ?? {
@@ -523,9 +615,29 @@ export async function createDashboard({ config: settings, dataDir, credential, c
     session.until = now() + idleMs;
     switch (url.pathname) {
       case '/api/rendered-chat': {
+        if (fleet) {
+          const slotId = fleetSlotId(input.client);
+          const chatPayload = Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'client'));
+          if (!slotId) throw problem(404, 'Fleet client not found.');
+          if (!chatInput(chatPayload)) throw problem(400, 'Enter a plain chat message, not a slash command.');
+          return json(response, 200, await fleet.chat(slotId, chatPayload).catch(() => ({ result: 'unknown' })));
+        }
         if (!cosmos || !hasRendered || typeof renderedDriver.chat!=='function') throw problem(404,'Private chat is unavailable.');
         if (!chatInput(input)) throw problem(400,'Enter a plain chat message, not a slash command.');
         return json(response,200,await renderedDriver.chat(input).catch(()=>({result:'unknown'})));
+      }
+      case '/api/fleet/login': {
+        if (!fleet) throw problem(404, 'Fleet login is not enabled.');
+        if (input.action === 'start') return json(response, 200, await fleet.loginStart().catch(error => ({ state: 'error', message: error.message })));
+        if (input.action === 'cancel') return json(response, 200, await fleet.loginCancel().catch(error => ({ state: 'error', message: error.message })));
+        throw problem(400, 'Unknown fleet login action.');
+      }
+      case '/api/fleet/remove': {
+        if (!fleet) throw problem(404, 'Fleet management is not enabled.');
+        if (typeof input.clientId !== 'string') throw problem(400, 'Choose a fleet client to remove.');
+        const slotId = fleetSlotId(input.clientId);
+        if (!slotId) throw problem(404, 'Fleet client not found.');
+        return json(response, 200, await fleet.remove(slotId).catch(error => { throw problem(409, error.message); }));
       }
       case '/api/activity': return json(response, 200, { ok: true });
       case '/api/logout':

@@ -14,7 +14,7 @@ function createRenderedChat({ request }) {
   const panel = node('private-chat'), feed = node('private-chat-feed'), summary = node('private-chat-summary');
   const form = node('private-chat-form'), input = node('private-chat-input'), button = node('private-chat-send');
   const status = node('private-chat-status');
-  let shown=false, connected=false, session, pending=false, fetching=false, version=0, signature, uncertain;
+  let shown=false, connected=false, shownClient, session, pending=false, fetching=false, version=0, signature, uncertain;
   const clock = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
   function reset() {
     ++version; session=undefined; signature=undefined; uncertain=undefined; feed.replaceChildren();
@@ -45,9 +45,10 @@ function createRenderedChat({ request }) {
   }
   async function poll() {
     if (!shown || !connected || document.hidden || pending || fetching) return;
+    const clientId=shownClient; if(!clientId)return;
     const id=version;fetching=true;
     try {
-      const view=await request('/api/rendered-chat');
+      const view=await request('/api/rendered-chat?client='+encodeURIComponent(clientId));
       if(id!==version || document.hidden || pending)return;
       if(view.state==='ready' || view.state==='read-only'){
         session=view.state==='ready'?view.session:undefined;
@@ -69,7 +70,7 @@ function createRenderedChat({ request }) {
     if (text.startsWith('/')) {status.textContent='This box sends chat messages only, not commands.';return;}
     const current=version;pending=true;locks();status.textContent='Submitting to Minecraft…';
     try {
-      const result=await request('/api/rendered-chat',{text,session,id:crypto.randomUUID()});
+      const result=await request('/api/rendered-chat',{text,session,id:crypto.randomUUID(),client:shownClient});
       if(current!==version)return;
       if (result.result==='submitted') {input.value='';uncertain=undefined;status.textContent='Submitted to Minecraft. Check the feed for the server response.';}
       else if (result.result==='rejected') status.textContent='Not sent. Check the session and message.';
@@ -84,9 +85,9 @@ function createRenderedChat({ request }) {
     if(document.hidden){++version;session=undefined;paint([]);locks();}
     else void poll();
   });
-  return {update(active,inWorld){
-    const changed=shown!==active||connected!==inWorld;
-    if(changed)reset();
+  return {update(active,inWorld,clientId){
+    const changed=shown!==active||connected!==inWorld||shownClient!==clientId;
+    if(changed){reset();shownClient=clientId;}
     shown=active;connected=inWorld;panel.hidden=!shown;
     if(changed){summary.textContent=connected?'Connecting to private chat…':'Join a world to see chat.';void poll();}
   }};

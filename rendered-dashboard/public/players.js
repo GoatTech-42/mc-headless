@@ -97,8 +97,9 @@ function route() {
   const inventoryOpen = lastTelemetry?.clientId === selected && lastTelemetry?.radar?.inventory?.open;
   const scriptClient = current && inventoryOpen ? { ...current, controller: { ...current.controller, ready: false } } : current;
   renderedStation.update(current, { showScripts: page === 'scripts' && !offline, showCamera: page === 'players' && !offline });
-  privateChat.update(!preview && signedIn && !offline && page==='players' && current?.engine==='rendered',current?.inWorld===true);
+  privateChat.update(!preview && signedIn && !offline && page==='players' && current?.engine==='rendered',current?.inWorld===true,selected);
   clientController.renderScriptEditor(get('script-editor'), scriptClient, { preview, visible: page === 'scripts' && !offline });
+  window.renderedFleet?.update(state, { request, refresh, offline, preview, selected });
 }
 
 function item(text, className) {

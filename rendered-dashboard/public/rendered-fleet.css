@@ -1,0 +1,64 @@
+.fleet-overview {
+  margin: 0 0 20px;
+  padding: 18px;
+  border: 1px solid var(--line, #2b2d32);
+  border-radius: var(--panel, 9px);
+  background: var(--surface, #1c1d21);
+}
+.fleet-overview[hidden], .fleet-login[hidden], .fleet-card[hidden] { display: none; }
+.fleet-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 15px; }
+.fleet-eyebrow { margin: 0 0 3px; color: var(--accent, #a6bcff); font: 600 10px/1.3 var(--mono, monospace); letter-spacing: .12em; text-transform: uppercase; }
+.fleet-head h2 { margin: 0; font-size: clamp(18px, 2vw, 25px); letter-spacing: -.03em; }
+.fleet-head-right { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+.fleet-memory { display: flex; align-items: center; gap: 9px; color: var(--muted, #a4a7af); font: 11px/1.3 var(--mono, monospace); }
+.fleet-meter { width: 96px; height: 5px; overflow: hidden; border-radius: 99px; background: var(--well, #141518); }
+.fleet-meter i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent, #a6bcff); transition: width .4s ease; }
+#fleet-add { border-color: var(--accent, #a6bcff); color: var(--accent, #a6bcff); }
+#fleet-add:hover:not(:disabled) { background: var(--accent, #a6bcff); color: #101522; }
+.fleet-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 13px; }
+.fleet-card { min-width: 0; padding: 12px; border: 1px solid var(--line, #2b2d32); border-radius: 8px; background: var(--well, #141518); transition: border-color .18s ease, transform .18s ease; }
+.fleet-card:hover { border-color: var(--line-strong, #3b3e46); }
+.fleet-card.is-selected { border-color: var(--accent, #a6bcff); box-shadow: 0 0 0 1px rgba(166, 188, 255, .18); }
+.fleet-card-top { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+.fleet-select { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--text, #eff0f2); text-align: left; font: 600 14px/1.3 var(--ui, sans-serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.fleet-state { flex: none; padding: 3px 7px; border-radius: 99px; border: 1px solid var(--line, #2b2d32); color: var(--muted, #a4a7af); font: 600 9px/1.2 var(--mono, monospace); letter-spacing: .07em; text-transform: uppercase; }
+.fleet-state[data-status="Running"] { border-color: rgba(134, 198, 162, .4); color: var(--success, #86c6a2); background: rgba(134, 198, 162, .08); }
+.fleet-state[data-status="Starting"], .fleet-state[data-status="Stopping"] { border-color: rgba(221, 186, 132, .4); color: var(--warning, #ddba84); }
+.fleet-state[data-status="Error"] { border-color: rgba(245, 150, 145, .4); color: var(--error, #f59691); }
+.fleet-remove { flex: none; padding: 2px 6px; border: 0; background: transparent; color: var(--quiet, #92969f); font-size: 12px; cursor: pointer; }
+.fleet-remove:hover { color: var(--error, #f59691); background: rgba(245, 150, 145, .1); }
+.fleet-shot { position: relative; aspect-ratio: 16/9; overflow: hidden; margin-bottom: 10px; border: 1px solid var(--line, #2b2d32); border-radius: 6px; background: #0b0b0b; }
+.fleet-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fleet-shot img[hidden] { display: none; }
+.fleet-shot-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; color: var(--quiet, #92969f); font: 10px/1.4 var(--mono, monospace); text-align: center; }
+.fleet-shot-empty[hidden] { display: none; }
+.fleet-shot.is-live { border-color: rgba(134, 198, 162, .25); }
+.fleet-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-bottom: 10px; }
+.fleet-meta div { min-width: 0; }
+.fleet-meta span { display: block; margin-bottom: 2px; color: var(--quiet, #92969f); font: 600 9px/1.2 var(--mono, monospace); letter-spacing: .08em; text-transform: uppercase; }
+.fleet-meta strong { display: block; overflow: hidden; color: var(--text, #eff0f2); font: 500 11px/1.35 var(--mono, monospace); text-overflow: ellipsis; white-space: nowrap; }
+.fleet-balance { color: var(--success, #86c6a2) !important; }
+.fleet-rambar { height: 3px; overflow: hidden; margin-bottom: 11px; border-radius: 99px; background: var(--surface, #1c1d21); }
+.fleet-rambar i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent, #a6bcff); transition: width .5s ease; }
+.fleet-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.fleet-actions button { padding: 6px 10px; border-radius: 5px; font: 600 10px/1.2 var(--mono, monospace); letter-spacing: .02em; }
+.fleet-btn-start { border-color: rgba(134, 198, 162, .35); color: var(--success, #86c6a2); background: rgba(134, 198, 162, .07); }
+.fleet-btn-start:hover:not(:disabled) { background: rgba(134, 198, 162, .18); }
+.fleet-btn-stop { border-color: rgba(245, 150, 145, .3); color: var(--error, #f59691); background: rgba(245, 150, 145, .07); }
+.fleet-btn-stop:hover:not(:disabled) { background: rgba(245, 150, 145, .16); }
+.fleet-login { margin-top: 15px; }
+.fleet-login-card { padding: 15px; border: 1px solid var(--line-strong, #3b3e46); border-radius: 8px; background: var(--surface, #1c1d21); }
+.fleet-login-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.fleet-login-head strong { font-size: 13px; }
+.fleet-login-msg { margin: 0 0 10px; color: var(--muted, #a4a7af); font-size: 12px; }
+.fleet-login-hint { margin: 10px 0 0; color: var(--quiet, #92969f); font-size: 11px; line-height: 1.5; }
+.fleet-login-error { margin: 8px 0 0; color: var(--error, #f59691); font-size: 12px; }
+.fleet-code-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.fleet-code-row code { padding: 8px 12px; border: 1px dashed var(--accent, #a6bcff); border-radius: 5px; background: var(--well, #141518); color: var(--accent, #a6bcff); font: 700 18px/1.2 var(--mono, monospace); letter-spacing: .12em; user-select: all; }
+.fleet-login a { color: var(--accent, #a6bcff); font-size: 12px; }
+.fleet-login p button { margin-left: 8px; }
+@media (max-width: 640px) {
+  .fleet-overview { padding: 13px; }
+  .fleet-cards { grid-template-columns: 1fr; }
+  .fleet-head-right { width: 100%; justify-content: space-between; }
+}
