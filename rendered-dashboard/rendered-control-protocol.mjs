@@ -39,9 +39,27 @@ export function renderStatus(raw) {
 
 export function createRenderedControlServer(engine) {
   let busy = false;
+  let chatBusy = false;
   const server = createServer({ maxHeaderSize: 4096, requestTimeout: 2000, headersTimeout: 1500 }, async (incoming, response) => {
     // Listener must be a private AF_UNIX socket; TCP listeners are never accepted.
-    if (incoming.socket.remoteAddress || !['/v1/session','/v1/telemetry'].includes(incoming.url)) return reply(response,404,{error:'Unknown local route.'});
+    if (incoming.socket.remoteAddress || !['/v1/session','/v1/telemetry','/v1/chat'].includes(incoming.url)) return reply(response,404,{error:'Unknown local route.'});
+    if (incoming.url === '/v1/chat') {
+      if(typeof engine.chat!=='function')return reply(response,404,{error:'Chat unavailable.'});
+      if (!['GET','POST'].includes(incoming.method))return reply(response,405,{error:'Unsupported method.'});
+      const sending=incoming.method==='POST';
+      let data;
+      if(sending){
+        try{data=JSON.parse(await tinyBody(incoming,2048));}catch{return reply(response,400,{error:'Invalid chat request.'});}
+        if(!chatInput(data))return reply(response,400,{error:'Enter a plain chat message.'});
+      }
+      if(chatBusy || (sending && busy))return reply(response,409,{error:'Chat control is busy.'});
+      chatBusy=true;
+      try{
+        const request=sending?{...data,op:'send',deadline:Date.now()+1300}:{op:'read'};
+        return reply(response,200,cleanChat(await engine.chat(request),sending));
+      }catch{return reply(response,200,sending?{result:'unknown'}:{state:'unavailable'});}
+      finally{chatBusy=false;}
+    }
     if (incoming.url === '/v1/telemetry') {
       if(incoming.method!=='GET') return reply(response,405,{error:'Unsupported method.'});
       try {
@@ -90,5 +108,36 @@ export async function askRendered(socketPath, action, telemetry = false) {
     connection.once('timeout',()=>connection.destroy(new Error('Renderer request timed out.')));
     connection.once('error',reject);
     connection.end(outbound);
+  });
+}
+
+const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
+export const chatInput = data => data && Object.keys(data).length===3 && uuid(data.session) && uuid(data.id) &&
+  typeof data.text==='string' && data.text.length>0 && data.text.length<=256 && data.text.trim()===data.text &&
+  !data.text.startsWith('/') && !/[\p{Cc}\p{Cf}\p{Cs}§]/u.test(data.text);
+function cleanChat(value, sending) {
+  if (sending) return {result:['submitted','rejected','unknown'].includes(value?.result)?value.result:'rejected'};
+  const state=['ready','read-only','offline','hidden','unavailable'].includes(value?.state)?value.state:'unavailable';
+  if (!['ready','read-only'].includes(state)) return {state};
+  if (!uuid(value.session) || !Array.isArray(value.lines)) return {state:'unavailable'};
+  return {state,session:value.session,lines:value.lines.slice(-40).flatMap(line=>
+    Number.isSafeInteger(line?.id) && Number.isSafeInteger(line.time) && ['chat','system'].includes(line.kind) &&
+    typeof line.text==='string' && line.text.length<=800 ? [{id:line.id,time:line.time,kind:line.kind,text:line.text}] : [])};
+}
+export function askRenderedChat(socketPath, data) {
+  if (typeof socketPath!=='string' || !isAbsolute(socketPath) || normalize(socketPath)!==socketPath || socketPath.length>=104 ||
+      (data!==undefined && !chatInput(data))) throw new Error('Invalid chat request.');
+  return new Promise((resolve,reject)=>{
+    const body=data===undefined?undefined:JSON.stringify(data);
+    const stream=request({socketPath,path:'/v1/chat',method:body?'POST':'GET',timeout:2200,
+      ...(body?{headers:{'content-type':'application/json','content-length':Buffer.byteLength(body)}}:{})},async result=>{
+      try{
+        if(result.statusCode!==200)throw new Error('Chat unavailable.');
+        resolve(cleanChat(JSON.parse(await tinyBody(result,RESPONSE_LIMIT)),Boolean(body)));
+      }catch(error){reject(error);}
+    });
+    stream.once('timeout',()=>stream.destroy(new Error('Chat status uncertain.')));
+    stream.once('error',reject);
+    stream.end(body);
   });
 }

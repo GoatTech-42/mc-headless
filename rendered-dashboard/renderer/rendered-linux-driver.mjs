@@ -1,3 +1,4 @@
+import { talkToChat } from './rendered-chat.mjs';
 import { randomBytes } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { access, chmod, lstat, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
@@ -104,6 +105,8 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
         await access(c.logConfig);
         if(c.modLock)await verifyRenderedModPack(c.modLock,c.modDir);
         work=await mkdtemp(join(c.runtimeDir,'render-session-'));await chmod(work,0o700);
+        const chatPath=join(work,'chat.sock');
+        if(c.chatEnabled===true && Buffer.byteLength(chatPath)>=104)throw new Error('Private chat socket path is too long.');
         const auth=join(work,'Xauthority');await writeFile(auth,'',{mode:0o600,flag:'wx'});
         const env={DISPLAY:display,XAUTHORITY:auth,LANG:'C.UTF-8'};
         const cookie=randomBytes(16).toString('hex');
@@ -120,7 +123,7 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
         const argv=[`-Duser.home=${home}`,`-Dhmc.files.location=${data}`,`-Dhmc.files.mc=${gameDir}`,
           '-Dhmc.files.mc-detect=false','-Dhmc.jline.enabled=false','-Dhmc.log.file=false','-Dhmc.java.download=false','-Dhmc.updater.enabled=false',
           `-Dhmc.java.versions=${dirname(dirname(c.java))}`,'-Dhmc.account.refresh.interval=72000','launch','--target','profile',`--server=${c.server}`,c.profile];
-        game=childGroup(c.launcher,argv,{cwd:c.stateDir,env:{...env,HOME:home,USERPROFILE:home,
+        game=childGroup(c.launcher,argv,{cwd:c.stateDir,env:{...env,...(c.chatEnabled===true?{MCH_PRIVATE_CHAT_SOCKET:chatPath}:{}),HOME:home,USERPROFILE:home,
           APPDATA:join(home,'config'),LOCALAPPDATA:data,XDG_CONFIG_HOME:join(home,'config'),XDG_DATA_HOME:data,
           XDG_STATE_HOME:join(home,'state'),XDG_CACHE_HOME:join(home,'cache'),TEMP:join(home,'temp'),TMP:join(home,'temp'),TMPDIR:join(home,'temp'),
           JAVA_HOME:dirname(dirname(c.java)),PATH:dirname(c.java),LIBGL_ALWAYS_SOFTWARE:'1',LP_NUM_THREADS:'2',
@@ -145,7 +148,7 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
           await closeEverything();
           return {disposition:result.signal==='SIGSEGV'?'segmentation-fault':'unknown'};
         });
-        return {exit,stop:closeEverything,armAttack:()=>key(true),releaseAttack:()=>key(false)};
+        return {exit,stop:closeEverything,chat:c.chatEnabled===true?request=>talkToChat(chatPath,request):undefined,armAttack:()=>key(true),releaseAttack:()=>key(false)};
       } catch(error) { await closeEverything().catch(()=>{}); throw error; }
     },
   };

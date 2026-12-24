@@ -8,11 +8,13 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/players.css">
   <link rel="stylesheet" href="/fieldstation.css">
-  <link rel="stylesheet" href="/rendered-station.css?v=fieldstation">
+  <link rel="stylesheet" href="/rendered-station.css?v=fieldstation-details">
   <link rel="stylesheet" href="/entity-radar.css">
   <script src="/controller.js" defer></script>
-  <script src="/inventory.js?v=fieldstation" defer></script>
+  <script src="/inventory.js?v=fieldstation-details" defer></script>
   <script src="/widgets.js?v=fieldstation" defer></script>
+  <link rel="stylesheet" href="/rendered-chat.css?v=2">
+  <script src="/rendered-chat.js?v=2" defer></script>
   <script src="/rendered-station.js?v=fieldstation" defer></script>
   <script type="module" src="/players.js?v=fieldstation"></script>
 </head>
@@ -187,7 +189,7 @@
             <section id="station-unavailable" class="player-panel" hidden><header><h2>Client status</h2><span class="muted">Current</span></header><div class="outage-panel"><dl class="account-facts"><div><dt>Client</dt><dd id="outage-client"></dd></div><div><dt>Process</dt><dd>Unknown</dd></div><div><dt>World</dt><dd>World status unknown</dd></div></dl><p class="muted">Controls are unavailable until the dashboard reconnects.</p></div></section>
             <div id="station-body">
             <section class="client-detail" aria-labelledby="active-client-title">
-              <div class="station-draft" aria-hidden="true"><img src="/fieldstation.svg" alt="" width="2280" height="1275"><span>Terrain study <b>01</b></span></div>
+              <div class="station-draft" aria-hidden="true"><img src="/fieldstation.png" alt="" width="2280" height="1275"><span>Terrain study <b>01</b></span></div>
               <div class="client-detail-inner"><p class="station-label">Selected client</p><h2 id="active-client-title">Choose a client</h2>
               <div class="active-client-states"><span id="active-state" class="status" hidden></span><span id="active-world-status" class="status world-status" hidden></span></div>
               <p id="active-world-note" class="world-note"></p>
@@ -197,6 +199,7 @@
                 <details class="client-actions"><summary aria-label="Client actions"><svg aria-hidden="true" focusable="false" class="lucide lucide-ellipsis" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg><span>Client actions</span></summary><div class="client-action-menu"><button id="open-controls" type="button" aria-haspopup="dialog">Controls &amp; scripts</button><button id="respawn-client" type="button">Respawn</button><button id="disconnect-client" type="button">Disconnect</button><button id="mobile-add-client" type="button">Add client</button></div></details>
               </div>
               <p id="rendered-start-status" class="muted" role="status" hidden></p>
+              <p id="axe-expiry-alert" class="axe-expiry-alert" role="status" aria-live="polite" hidden></p>
             </div></section>
               <p id="client-recovery" class="client-recovery" role="status" hidden></p>
             <dl class="client-facts"><div><dt>Configured host</dt><dd id="host-address">Unavailable</dd></div><div><dt>Profile</dt><dd id="active-profile">Unavailable</dd></div><div><dt>Account</dt><dd id="active-account">Unavailable</dd></div><div><dt>Position</dt><dd id="client-position">Unavailable</dd></div></dl>
@@ -218,6 +221,16 @@
               <header><h2 id="rendered-camera-title">Live camera</h2></header>
               <div class="rendered-camera-body"><img id="rendered-camera-image" alt="The rendered Minecraft camera" hidden>
                 <p id="rendered-camera-status" class="muted">Waiting for an in-world frame.</p></div>
+            </section>
+            <section id="private-chat" class="private-chat player-panel" aria-labelledby="private-chat-title" hidden>
+              <header><h2 id="private-chat-title">Minecraft chat</h2><p id="private-chat-summary" class="muted">Join a world to see chat.</p></header>
+              <ol id="private-chat-feed" class="private-chat-feed" aria-label="Recent Minecraft messages" tabindex="0"></ol>
+              <form id="private-chat-form" class="private-chat-form">
+                <label for="private-chat-input">Chat message</label>
+                <div class="private-chat-compose"><input id="private-chat-input" type="text" maxlength="256" autocomplete="off" aria-describedby="private-chat-hint" placeholder="Write a message" disabled><button id="private-chat-send" class="primary" type="submit" disabled>Send</button></div>
+                <p id="private-chat-hint" class="muted">Sent to the current server as your bot. Slash commands are off.</p>
+                <p id="private-chat-status" class="private-chat-status muted" role="status"></p>
+              </form>
             </section>
             <div id="station-telemetry" class="station-telemetry">
               <div id="client-widgets" class="client-widgets" aria-label="Client widgets" hidden></div>
@@ -245,7 +258,7 @@
           <p class="muted visitor-note">Only usernames and observation times are stored. Visits older than 7 days are removed automatically.</p>
         </section>
         <section id="inventory-page" aria-labelledby="inventory-title" hidden>
-          <header class="workspace-title"><div><h1 id="inventory-title">Inventory</h1><p class="muted" id="inventory-client"></p></div><button id="inventory-screen" class="primary" type="button" disabled>Open inventory</button></header>
+          <header class="workspace-title"><div><h1 id="inventory-title">Inventory</h1><p class="muted" id="inventory-client"></p></div></header>
           <div id="inventory-notice" class="station-notice" hidden><svg aria-hidden="true" focusable="false" class="lucide lucide-lock" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg><div><h2>Snapshot only</h2><p>The client is not in a world. The last available inventory is read only.</p></div></div>
           <div class="inventory-work">
           <section id="inventory-board" class="player-panel inventory-board" aria-label="Minecraft inventory">
@@ -256,16 +269,10 @@
               <section class="inventory-wide" aria-labelledby="storage-title"><h2 id="storage-title">Storage</h2><div id="storage-slots" class="inventory-grid"></div></section>
               <section class="inventory-wide" aria-labelledby="hotbar-title"><h2 id="hotbar-title">Hotbar</h2><div id="hotbar-slots" class="inventory-grid"></div></section>
             </div>
-            <p id="inventory-inspect" class="muted inventory-inspect" hidden></p>
+            <div id="inventory-inspect" class="muted inventory-inspect" aria-live="polite" hidden></div>
           </section>
-          <section class="player-panel inventory-options" aria-label="Slot actions"><header><h2>Slot actions</h2></header><div class="inventory-options-body">
-              <label class="inventory-mode">Slot action
-                <select id="inventory-action"><option value="click">Pick up or place</option><option value="split">Split stack</option><option value="quick">Quick move</option><option value="select">Select hotbar</option></select>
-              </label>
-                            <div id="inventory-cursor" class="inventory-cursor" aria-live="polite">Cursor empty</div>
-            <p id="inventory-hint" class="muted inventory-hint">Open the Minecraft inventory to move items.</p>
-          </div></section></div>
-          <p id="inventory-status" class="muted" role="status"></p>
+          </div>
+          <p id="inventory-hint" class="muted inventory-hint">Hover, tap, or focus a slot to inspect it.</p>
         </section>
         <section id="scripts-page" aria-labelledby="scripts-title" hidden>
           <header class="workspace-title"><div><h1 id="scripts-title">Scripts</h1><p id="scripts-intro" class="muted">Play a sequence or keep a control held.</p></div><label id="legacy-script-picker" class="script-client-picker">Client <select id="script-client"></select></label></header>
@@ -308,7 +315,7 @@
   <section class="screen" id="loading" role="status">Loading dashboard…</section>
   <section id="sign-in" class="station-auth" hidden>
     <header class="station-auth-top"><a class="player-brand" href="#players"><svg aria-hidden="true" focusable="false" class="lucide lucide-blocks" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" /><rect x="14" y="2" width="8" height="8" rx="1" /></svg><span>Fieldstation</span></a></header>
-    <div class="station-auth-visual" aria-hidden="true"><img src="/fieldstation.svg" alt=""></div>
+    <div class="station-auth-visual" aria-hidden="true"><img src="/fieldstation.png" alt=""></div>
     <div class="station-auth-main"><form id="login-form" class="station-auth-card">
       <header><svg aria-hidden="true" focusable="false" class="lucide lucide-lock" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg><h1>Dashboard sign-in</h1><p>Enter your dashboard password to continue.</p></header>
       <label for="password">Dashboard password<input id="password" type="password" autocomplete="current-password" required></label>

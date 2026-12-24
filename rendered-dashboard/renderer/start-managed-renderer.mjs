@@ -45,6 +45,7 @@ const driver=createRenderedLinuxDriver(config,{legacyRunning});
 const balance=config.balanceHistoryFile?await openAfkBalance(config.balanceHistoryFile,{onWriteError:()=>console.warn('AFK balance history could not be saved.')}):null;
 const engine=createRenderedSessionEngine({driver,balance,readBalanceFrame:()=>readOwnerCamera(config.cameraDir),approvedResume:config.restartVerifiedLocalCrash===true,alert:reason=>console.warn(`Rendered session stopped: ${reason}`)});
 const gated={
+  chat:request=>engine.chat(request),
   async status(){
     const view=engine.status();
     if(view.status!=='Stopped')return view;

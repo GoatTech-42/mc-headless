@@ -120,6 +120,11 @@ export function createRenderedSessionEngine({ driver, now=Date.now, pause, alert
   const oneClick=buildOneClickAfk({engine:{status:async()=>({...snapshot(),legacyRunning:await driver.legacyRunning()}),start,armAttack},now,pause});
   return {
     status:snapshot,
+    chat(request) {
+      if (desired!=='active' || !snapshot().inWorld) return {state:'offline'};
+      if (!proc?.chat) return {state:'unavailable'};
+      return proc.chat(request);
+    },
     async action(op) {
       if(op==='start') return (await start()).accepted;
       if(op==='stop') return stop();

@@ -40,3 +40,13 @@
 
 .rendered-only .balance-run-facts { margin-top:8px; color:var(--muted); }
 @media (max-width:770px) { .rendered-only .client-detail-inner { min-height:0 !important; } .rendered-only .station-draft { opacity:.4; } }
+
+.rendered-only #inventory-inspect:not([hidden]) { margin:10px 14px 14px; padding:10px 12px; display:grid; gap:5px; background:#141414; border:1px solid var(--line); border-radius:4px; }
+.rendered-only #inventory-inspect strong { color:#f4f4f4; font-size:14px; }
+
+.inventory-inspect time { color: var(--fg, #e9edf4); overflow-wrap: anywhere; }
+.inventory-lore { margin: .1rem 0 .15rem; padding: 0; list-style: none; color: #bfccee; line-height: 1.4; overflow-wrap: anywhere; }
+.axe-expiry-alert { margin: .55rem 0 0; padding: .6rem .75rem; color: #ffdfa0; font-weight: 700; background: #332619; border: 1px solid #a46c36; border-radius: 8px; }
+.axe-expiry-alert[hidden] { display: none !important; }
+
+.inventory-work { grid-template-columns: minmax(0, 1fr); }

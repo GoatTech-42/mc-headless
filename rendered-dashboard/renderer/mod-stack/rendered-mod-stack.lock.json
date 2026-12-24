@@ -41,8 +41,8 @@
     {
       "id": "dashboard-radar",
       "file": "hmc-dashboard-radar-1.0.0.jar",
-      "sha256": "065d3c827ad8603a29a7ee6a12700fd5c5b6771d4f84dcfd5b35c99ff72c7cde",
-      "size": 26485,
+      "sha256": "1486dbff15467d5f0bb48b77adf2ac224154f5e70cb1d0e459575de91a60f807",
+      "size": 37285,
       "placement": "jars",
       "fabric": {
         "id": "hmc_dashboard_radar",
@@ -361,6 +361,25 @@
           "fabricloader": ">=0.20.1",
           "sodium": "0.8.15+mc1.21.11",
           "minecraft": "1.21.11"
+        }
+      }
+    },
+    {
+      "id": "dashboard-private-chat",
+      "file": "hmc-fieldstation-chat-0.1.0.jar",
+      "size": 8525,
+      "sha256": "38c4c8186c5a814bfcd32177a2faa6f925b9b75253c348b1ad42847884fb4248",
+      "placement": "jars",
+      "fabric": {
+        "id": "hmc_fieldstation_chat",
+        "version": "0.1.0",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.20.1",
+          "fabric-message-api-v1": "*",
+          "fabric-networking-api-v1": "*",
+          "minecraft": "1.21.11",
+          "java": ">=21"
         }
       }
     }

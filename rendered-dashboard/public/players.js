@@ -75,6 +75,7 @@ async function request(path, payload) {
 
 const inventoryWorkspace = createInventoryWorkspace(payload => request('/api/client-input', payload), refresh, preview);
 const clientWidgets = createClientWidgets(get('client-widgets'));
+const privateChat = createRenderedChat({ request });
 const renderedStation = createRenderedStation({ action: async payload => { await request('/api/client-input', payload); await refresh(); } });
 const pages = ['players', 'visitors', 'inventory', 'scripts', 'account'];
 
@@ -96,6 +97,7 @@ function route() {
   const inventoryOpen = lastTelemetry?.clientId === selected && lastTelemetry?.radar?.inventory?.open;
   const scriptClient = current && inventoryOpen ? { ...current, controller: { ...current.controller, ready: false } } : current;
   renderedStation.update(current, { showScripts: page === 'scripts' && !offline, showCamera: page === 'players' && !offline });
+  privateChat.update(!preview && signedIn && !offline && page==='players' && current?.engine==='rendered',current?.inWorld===true);
   clientController.renderScriptEditor(get('script-editor'), scriptClient, { preview, visible: page === 'scripts' && !offline });
 }
 
@@ -500,6 +502,7 @@ async function refresh() {
       clientController.close();
       clientController.renderScriptEditor(get('script-editor'), null, { visible: false });
       renderedStation.update(null);
+      privateChat.update(false,false);
       get('workspace').hidden = true;
       clientWidgets.update(null);
       get('loading').hidden = true;

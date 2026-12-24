@@ -1,0 +1,17 @@
+.private-chat:not([hidden]){display:grid;gap:.7rem;padding:1rem;min-width:0}
+.private-chat header{display:flex;gap:.3rem 1rem;flex-wrap:wrap;justify-content:space-between;align-items:baseline}
+.private-chat h2,.private-chat p{margin:0}
+.private-chat-feed{margin:0;min-height:5rem;max-height:13rem;overflow:auto;padding:.35rem .6rem;list-style:none;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 23%,transparent);border-radius:.45rem}
+.private-chat-line{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:.7em;padding:.34rem 0;overflow-wrap:anywhere}
+.private-chat-line time{font:inherit;font-variant-numeric:tabular-nums;opacity:.72}
+.private-chat-line.is-system span{opacity:.76}
+.private-chat-form{display:grid;gap:.35rem}
+.private-chat-compose{display:flex;gap:.5rem}
+.private-chat-compose input{min-width:0;flex:1}
+.private-chat-compose button{flex:none}
+.private-chat-status:empty{display:none}
+.private-chat :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.fieldstation .private-chat > header{min-height:0;padding:0}
+.private-chat-compose input{background:#181818;border:1px solid #555;color:inherit;border-radius:.36rem;padding:.55rem .7rem;font:inherit}
+.private-chat-compose input:disabled{opacity:.56}
+.private-chat-count{display:inline-block;margin-left:.18rem;padding:0 .3rem;border:1px solid #555;border-radius:.27rem;white-space:nowrap;font-size:.85em}

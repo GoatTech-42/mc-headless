@@ -1,9 +1,7 @@
 'use strict';
 
-function createInventoryWorkspace(send, refresh, preview) {
+function createInventoryWorkspace(_send, _refresh, preview) {
   const get = id => document.getElementById(id);
-  const screenButton = get('inventory-screen');
-  const mode = get('inventory-action');
   const groups = [
     { id: 'equipment-slots', slots: [5, 6, 7, 8, 45], width: 5 },
     { id: 'craft-slots', slots: [1, 2, 3, 4, 0], width: 5 },
@@ -16,53 +14,9 @@ function createInventoryWorkspace(send, refresh, preview) {
   const buttons = new Map();
   let snapshot;
   let client;
-  let busy = false;
-  let dragging;
   let inspected;
 
-  function canEdit() { return !preview && !busy && snapshot?.editable && snapshot.open; }
-
-  async function operate(operation, slot = -1, target) {
-    if (busy || preview || !snapshot?.editable || !client || (!snapshot.open && operation !== 'open')) return;
-    const clientId = client.id;
-    const revision = snapshot.revision;
-    const status = get('inventory-status');
-    status.textContent = '';
-    busy = true;
-    paint();
-    try {
-      const data = await send({ id: clientId, action: 'inventory', operation, revision, slot, target });
-      if (client?.id === clientId) snapshot = data.inventory;
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      busy = false;
-      paint();
-      void refresh();
-    }
-  }
-
-  function activate(event, slot) {
-    if (!canEdit()) return;
-    const operation = event.shiftKey ? 'quick' : mode.value;
-    if (operation === 'select' && (slot < 36 || slot > 44)) {
-      get('inventory-status').textContent = 'Choose a slot in the hotbar.';
-      return;
-    }
-    void operate(operation, slot);
-  }
-
   function keydown(event, group, index) {
-    if (/^[1-9]$/.test(event.key) && canEdit()) {
-      event.preventDefault();
-      void operate('select', 35 + Number(event.key));
-      return;
-    }
-    if (event.key === 'Escape' && snapshot?.open) {
-      event.preventDefault();
-      void operate('close');
-      return;
-    }
     const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -group.width, ArrowDown: group.width };
     const offset = offsets[event.key];
     if (offset === undefined) return;
@@ -104,76 +58,81 @@ function createInventoryWorkspace(send, refresh, preview) {
         paintInspection();
       });
       button.addEventListener('keydown', event => keydown(event, group, index));
-      button.addEventListener('click', event => activate(event, slot));
-      button.addEventListener('contextmenu', event => {
-        if (!canEdit()) return;
-        event.preventDefault();
-        void operate('split', slot);
+      button.addEventListener('pointerenter', () => {
+        if (!snapshot || client?.engine!=='rendered') return;
+        inspected=slot; paintInspection();
       });
-      button.addEventListener('dragstart', event => {
-        if (!canEdit() || snapshot.cursor || !snapshot.slots[slot]) {
-          event.preventDefault();
-          return;
-        }
-        dragging = slot;
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', labelFor(slot));
-      });
-      button.addEventListener('dragend', () => { dragging = undefined; });
-      button.addEventListener('dragover', event => {
-        if (canEdit() && dragging !== undefined && dragging !== slot && slot !== 0) event.preventDefault();
-      });
-      button.addEventListener('drop', event => {
-        if (!canEdit() || dragging === undefined || dragging === slot || slot === 0) return;
-        event.preventDefault();
-        const source = dragging;
-        dragging = undefined;
-        void operate('drag', source, slot);
-      });
+      button.addEventListener('click', () => { if (snapshot) { inspected=slot; paintInspection(); } });
       parent.append(button);
     }
   }
 
-  screenButton.addEventListener('click', () => void operate(snapshot?.open ? 'close' : 'open'));
+  function expirationStatus(stack, now=Date.now()) {
+    if (!Number.isSafeInteger(stack?.expiresAt)) return null;
+    const remaining=stack.expiresAt-now;
+    if (remaining>=3_600_000) return null;
+    if (remaining<=0) return {label:`${stack.name} expired`,expired:true};
+    return {label:`${stack.name} expires in ${remaining<60_000?'under a minute':Math.ceil(remaining/60_000)+' min'}`,expired:false};
+  }
+
+  function paintAxeAlert() {
+    const node=get('axe-expiry-alert');
+    const stack=client?.engine==='rendered'&&snapshot?.slots?.[36+snapshot.selected];
+    const expiry=expirationStatus(stack);
+    node.hidden=!expiry;
+    if(expiry&&node.textContent!==expiry.label)node.textContent=expiry.label;
+  }
 
   function paintInspection() {
     const detail = get('inventory-inspect');
     detail.hidden = inspected === undefined || !snapshot;
     const stack = snapshot?.slots?.[inspected];
-    if (!detail.hidden) detail.textContent = stack ? `${labelFor(inspected)} · ${stack.name} ×${stack.count}` : `${labelFor(inspected)} · Empty`;
+    if (detail.hidden) return;
+    if (client?.engine!=='rendered') {
+      detail.textContent=stack?`${labelFor(inspected)} · ${stack.name} ×${stack.count}`:`${labelFor(inspected)} · Empty`;
+      return;
+    }
+    const selected=inspected===36+snapshot.selected;
+    const heading=document.createElement('strong'); heading.textContent=stack?.name??'Empty slot';
+    const facts=document.createElement('span');
+    facts.textContent=[labelFor(inspected),selected?'Selected':null,stack?`Count ${stack.count}`:null,stack?.id].filter(Boolean).join(' · ');
+    const elements=[heading,facts];
+    if(Number.isSafeInteger(stack?.maxDurability)) {
+      const durability=document.createElement('span');
+      durability.textContent=`Durability ${stack.durability.toLocaleString()} / ${stack.maxDurability.toLocaleString()}`;
+      elements.push(durability);
+    }
+    if(stack?.tooltip?.length) {
+      const tooltip=document.createElement('ul'); tooltip.className='inventory-lore';
+      for(const line of stack.tooltip) {
+        const row=document.createElement('li'); row.textContent=line; tooltip.append(row);
+      }
+      elements.push(tooltip);
+    }
+    if(Number.isSafeInteger(stack?.expiresAt)) {
+      const expires=document.createElement('time'); expires.dateTime=new Date(stack.expiresAt).toISOString();
+      expires.textContent=`Expiry: ${new Date(stack.expiresAt).toLocaleString()}`;
+      elements.push(expires);
+    }
+    detail.replaceChildren(...elements);
   }
 
   function paint() {
-    const open = Boolean(snapshot?.open);
-    const cursor = snapshot?.cursor;
-    const cursorLabel = cursor ? `Cursor: ${cursor.name} ×${cursor.count}` : 'Cursor empty';
-    if (get('inventory-cursor').textContent !== cursorLabel) get('inventory-cursor').textContent = cursorLabel;
-    screenButton.disabled = preview || busy || !snapshot?.editable;
-    screenButton.textContent = busy ? 'Waiting for Minecraft…' : open ? 'Close inventory' : 'Open inventory';
-    mode.disabled = !canEdit();
-    get('inventory-access').textContent = canEdit() ? 'Editing' : snapshot && client?.engine==='rendered' ? 'Live · Read only' : 'Read only';
-    screenButton.hidden=client?.engine==='rendered';
+    paintAxeAlert();
+    get('inventory-access').textContent = snapshot && client?.engine==='rendered' ? 'Live · Read only' : 'Read only';
     get('inventory-notice').hidden = !snapshot || client?.inWorld !== false;
-    mode.closest('.inventory-options').setAttribute('aria-busy', String(busy));
-    get('inventory-board').setAttribute('aria-busy', String(busy));
     get('inventory-hint').textContent = preview ? 'Preview inventory.'
-      : !client ? 'Add a client to get started.'
-        : !snapshot ? 'Start the client and join a world to see its inventory.'
-          : client.engine==='rendered' ? 'Live read-only inventory. Viewing it does not interrupt the rendered client.'
-          : cursor ? 'Choose a slot to put down the item on your cursor.'
-            : open ? 'Gameplay controls are paused. Click or drag to move items. Shift-click quick moves. Keys 1–9 select the hotbar.'
-              : snapshot.editable ? 'Open the Minecraft inventory to move items.'
-                : 'Return to the world in Survival or Adventure mode to edit.';
+      : !snapshot ? 'Start the client and join a world to see its inventory.'
+        : 'Hover, tap, or focus a slot to see its item details.';
     for (const [slot, { button, shorthand, count, svg, glyph }] of buttons) {
       const stack = snapshot?.slots?.[slot];
       const selected = slot === 36 + snapshot?.selected;
       const description = `${labelFor(slot)}: ${stack ? `${stack.name}, ${stack.count}` : 'empty'}${selected ? ', selected' : ''}`;
       button.title = description;
       button.setAttribute('aria-label', description);
-      button.setAttribute('aria-disabled', String(!canEdit()));
+      button.setAttribute('aria-disabled', String(!snapshot));
       button.classList.toggle('selected', selected);
       button.classList.toggle('filled', Boolean(stack));
-      button.draggable = Boolean(canEdit() && stack && !cursor);
       const kind = String(stack?.id ?? '').split(':').at(-1);
       const icon = kind.endsWith('_helmet') || kind === 'shield' ? 'shield'
         : kind.endsWith('_chestplate') || kind.endsWith('_leggings') ? 'shirt'
@@ -194,7 +153,6 @@ function createInventoryWorkspace(send, refresh, preview) {
       if (client?.id !== next?.id) {
         snapshot = undefined;
         inspected = undefined;
-        get('inventory-status').textContent = '';
       }
       client = next;
       get('inventory-client').textContent = client?.name ?? 'Select a Minecraft client.';

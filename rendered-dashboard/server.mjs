@@ -17,7 +17,7 @@ import { Accounts } from './account.mjs';
 import { Game } from './game.mjs';
 import { readOwnerCamera } from './rendered-camera.mjs';
 import { readRenderedInventory } from './rendered-inventory.mjs';
-import { askRendered } from './rendered-control-protocol.mjs';
+import { askRendered, askRenderedChat, chatInput } from './rendered-control-protocol.mjs';
 import { tryAcquireGameSession } from './rendered-session-lock.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -230,6 +230,7 @@ export async function createDashboard({ config: settings, dataDir, credential, c
     status:()=>askRendered(config.renderedControlSocket),
     action:op=>askRendered(config.renderedControlSocket,op),
     telemetry:()=>askRendered(config.renderedControlSocket,undefined,true),
+    chat:data=>askRenderedChat(config.renderedControlSocket,data),
   } : null);
   const secure = Boolean(config.tls);
   if (cosmos && config.bind !== '127.0.0.1') throw new Error('Cosmos SSO requires a loopback dashboard origin.');
@@ -467,6 +468,10 @@ export async function createDashboard({ config: settings, dataDir, credential, c
     if (request.method === 'GET' && url.pathname === '/api/client-options') {
       return json(response, 200, renderedOnly?{profiles:[],defaultServer:''}:await accounts.clientOptions?.() ?? { profiles: [], defaultServer: '' });
     }
+    if (request.method === 'GET' && url.pathname === '/api/rendered-chat') {
+      if (!cosmos || !hasRendered || typeof renderedDriver.chat!=='function') throw problem(404,'Private chat is unavailable.');
+      return json(response,200,await renderedDriver.chat().catch(()=>({state:'unavailable'})));
+    }
     if (request.method === 'GET' && url.pathname === '/api/rendered-camera') {
       // Only the existing authority check and signed-in session above can reach this owner route.
       if (!cosmos || !config.renderedCameraDir) throw problem(404, 'The rendered camera is not enabled.');
@@ -517,6 +522,11 @@ export async function createDashboard({ config: settings, dataDir, credential, c
     if (!sessions.has(session.key) || session.until <= now()) throw problem(401, 'Sign in before trying again.');
     session.until = now() + idleMs;
     switch (url.pathname) {
+      case '/api/rendered-chat': {
+        if (!cosmos || !hasRendered || typeof renderedDriver.chat!=='function') throw problem(404,'Private chat is unavailable.');
+        if (!chatInput(input)) throw problem(400,'Enter a plain chat message, not a slash command.');
+        return json(response,200,await renderedDriver.chat(input).catch(()=>({result:'unknown'})));
+      }
       case '/api/activity': return json(response, 200, { ok: true });
       case '/api/logout':
         if (input.everywhere === true) {
