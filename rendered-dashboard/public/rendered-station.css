@@ -29,7 +29,7 @@
 /* Pair chat with the live view and let the chat feed use the shared row. */
 @media (min-width:771px) {
   .rendered-only #private-chat { grid-column:1; order:0; align-self:stretch; grid-template-rows:auto minmax(0,1fr) auto; }
-  .rendered-only #private-chat-feed { max-height:none; }
+  .rendered-only #private-chat-feed { max-height:none; contain:size; }
   .rendered-only .station-work:has(> #private-chat:not([hidden])) #client-widgets { order:2; }
   .rendered-only .station-work:has(> #private-chat:not([hidden])) .station-lower { grid-column:1/-1; order:4; }
 }
