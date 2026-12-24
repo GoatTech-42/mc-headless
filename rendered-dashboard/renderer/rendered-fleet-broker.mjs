@@ -109,6 +109,9 @@ let shuttingDown = false;
 let login = { state: 'idle', code: null, link: null, username: null, message: '', slot: null };
 let loginChild;
 let loginTimer;
+let loginPreparing = false;
+const LOGIN_WAIT_MS = 15 * 60_000;
+const awaitingSignIn = attempt => attempt.state === 'starting' || attempt.state === 'waiting';
 
 function primarySlot() {
   const p = config.primary;
@@ -492,15 +495,33 @@ function stopLogin(reason = '') {
   clearTimeout(loginTimer);
   if (loginChild && loginChild.exitCode === null) { try { process.kill(-loginChild.pid, 'SIGTERM'); } catch { try { loginChild.kill('SIGTERM'); } catch {} } }
   loginChild = undefined;
-  if (['starting', 'waiting', 'provisioning'].includes(login.state)) { login.state = 'idle'; login.message = reason; login.code = null; login.link = null; }
+  if (awaitingSignIn(login) || login.state === 'provisioning') {
+    Object.assign(login, { state: 'idle', message: reason, code: null, link: null, expiresAt: null });
+  }
+}
+
+function armLoginTimeout(attempt, reason) {
+  clearTimeout(loginTimer);
+  loginTimer = setTimeout(() => {
+    if (login === attempt && awaitingSignIn(attempt)) stopLogin(reason);
+  }, LOGIN_WAIT_MS);
+  loginTimer.unref();
 }
 
 async function beginLogin() {
-  if (loginChild || ['starting', 'waiting', 'provisioning'].includes(login.state)) return login;
-  await rm(loginRoot, { recursive: true, force: true });
-  await mkdir(join(loginRoot, 'home', 'mc'), { recursive: true, mode: 0o700 });
-  await mkdir(loginData, { recursive: true, mode: 0o700 });
-  login = { state: 'starting', code: null, link: null, username: null, message: 'Starting Microsoft device sign-in...', slot: null, startedAt: Date.now(), output: '' };
+  if (loginPreparing || loginChild || awaitingSignIn(login) || login.state === 'provisioning') return;
+  const attempt = login = { state: 'starting', code: null, link: null, username: null,
+    message: 'Starting Microsoft device sign-in...', slot: null, startedAt: Date.now(), expiresAt: null };
+  loginPreparing = true;
+  try {
+    await rm(loginRoot, { recursive: true, force: true });
+    await mkdir(join(loginRoot, 'home', 'mc'), { recursive: true, mode: 0o700 });
+    await mkdir(loginData, { recursive: true, mode: 0o700 });
+  } catch {
+    if (awaitingSignIn(attempt)) Object.assign(attempt, { state: 'error', message: 'Fieldstation could not prepare Microsoft sign-in.' });
+    return;
+  } finally { loginPreparing = false; }
+  if (!awaitingSignIn(attempt)) return;
   let buffer = '';
   const home = join(loginRoot, 'home');
   const child = spawn(config.launcher, [
@@ -509,64 +530,67 @@ async function beginLogin() {
   ], { detached: true, stdio: ['ignore', 'pipe', 'pipe'], cwd: loginRoot, env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, 'config'), LOCALAPPDATA: loginData, XDG_CONFIG_HOME: join(home, 'config'), XDG_DATA_HOME: loginData, XDG_CACHE_HOME: join(home, 'cache') } });
   loginChild = child;
   const onOutput = chunk => {
+    if (login !== attempt || loginChild !== child || !awaitingSignIn(attempt)) return;
     buffer = (buffer + chunk.toString('utf8')).slice(-8000);
-    login.output = buffer.slice(-600);
-    const device = buffer.match(/https:\/\/www\.microsoft\.com\/link\?otc=([A-Za-z0-9-]{5,20})(?=\s|$)/);
-    if (device) { login.code = device[1]; login.link = 'https://www.microsoft.com/link'; }
     const match = buffer.match(/Logged in to account ([A-Za-z0-9_]{3,16}) successfully!/);
-    if (match && ['starting', 'waiting'].includes(login.state)) {
-      login.state = 'provisioning';
-      login.username = match[1];
-      login.message = `Signed in as ${match[1]}. Creating slot...`;
-      login.code = null;
-      login.link = null;
+    if (match) {
       const username = match[1];
+      Object.assign(attempt, { state: 'provisioning', username, message: `Signed in as ${username}. Creating slot...`,
+        code: null, link: null, expiresAt: null });
+      clearTimeout(loginTimer);
       loginChild = undefined;
       void (async () => {
+        let outcome;
         try {
           // Let HeadlessMC flush the refreshed account token before its data is copied.
           const deadline = Date.now() + 5000;
-          while (child.exitCode === null && Date.now() < deadline) await wait(100);
-          if (child.exitCode === null) { try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch {} } }
-          if (login.state !== 'provisioning') return;
+          while (child.exitCode === null && child.signalCode === null && Date.now() < deadline) await wait(100);
+          if (child.exitCode === null && child.signalCode === null) { try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch {} } }
+          if (shuttingDown || login !== attempt || attempt.state !== 'provisioning') return;
           const existingSlot = slots.find(item => item.id === username.toLowerCase()) || (primarySlot().id === username.toLowerCase() ? primarySlot() : null);
           const slot = existingSlot ?? await createSlot(username, loginData);
           if (existingSlot) {
             if (slot.primary) primaryAutoAfk = true;
             else { slot.autoAfk = true; await saveRegistry(); }
           }
-          if (['provisioning', 'waiting', 'starting'].includes(login.state)) {
-            login.state = 'idle';
-            login.slot = slot.id;
-            login.username = username;
-            login.message = existingSlot ? `${username} already has a slot.` : `Added ${username}.`;
-          }
-        } catch (error) {
-          login.state = 'error';
-          login.message = `Slot setup failed: ${error.message}`;
+          outcome = { state: 'idle', slot: slot.id, message: existingSlot ? `${username} already has a slot.` : `Added ${username}.` };
+        } catch {
+          outcome = { state: 'error', message: 'Sign-in succeeded, but Fieldstation could not finish creating the slot.' };
         } finally {
-          clearTimeout(loginTimer);
           await rm(loginRoot, { recursive: true, force: true }).catch(() => {});
+          if (outcome && login === attempt && attempt.state === 'provisioning') Object.assign(attempt, outcome);
         }
       })();
+      return;
     }
-    if (device) login.state = 'waiting';
+    if (attempt.state !== 'starting') return;
+    const device = buffer.match(/https:\/\/www\.microsoft\.com\/link\?otc=([A-Za-z0-9-]{5,20})(?=\s|$)/);
+    if (device) {
+      Object.assign(attempt, { state: 'waiting', code: device[1], link: 'https://www.microsoft.com/link',
+        message: 'Waiting for Microsoft device sign-in...', expiresAt: Date.now() + LOGIN_WAIT_MS });
+      armLoginTimeout(attempt, 'Fieldstation timed out waiting for Microsoft sign-in. Request a new code to try again.');
+    }
   };
   child.stdout.on('data', onOutput);
   child.stderr.on('data', onOutput);
-  child.once('error', error => { login.state = 'error'; login.message = `Sign-in could not start: ${error.message}`; loginChild = undefined; });
-  child.once('exit', code => {
-    if (loginChild !== child) return;
-    loginChild = undefined;
-    if (['starting', 'waiting'].includes(login.state)) { login.state = 'idle'; login.message = `Sign-in ended (${code ?? 'closed'}).`; login.code = null; login.link = null; }
+  child.once('error', () => {
+    if (login !== attempt || loginChild !== child || !awaitingSignIn(attempt)) return;
+    stopLogin('Microsoft sign-in could not start.');
+    attempt.state = 'error';
   });
-  loginTimer = setTimeout(() => stopLogin('Sign-in code expired.'), 15 * 60_000);
-  loginTimer.unref();
-  return login;
+  child.once('close', code => {
+    if (login !== attempt || loginChild !== child || !awaitingSignIn(attempt)) return;
+    loginChild = undefined;
+    stopLogin(`Microsoft sign-in ended (${code ?? 'closed'}) before completing.`);
+  });
+  armLoginTimeout(attempt, 'Microsoft did not provide a sign-in code before Fieldstation timed out.');
 }
 
 function loginView() {
-  return { state: login.state, code: login.code, link: login.link, username: login.username, message: login.message, slot: login.slot, startedAt: login.startedAt ?? null, output: login.output ?? '' };
+  const expiresAt = login.expiresAt ?? null;
+  return { state: login.state, code: login.code, link: login.link, username: login.username, message: login.message,
+    slot: login.slot, startedAt: login.startedAt ?? null, expiresAt,
+    remainingMs: expiresAt === null ? null : Math.max(0, expiresAt - Date.now()) };
 }
 
 async function runSlotAction(slot, action) {
@@ -589,8 +613,8 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/v1/fleet/login') return reply(res, 200, loginView());
     if (req.method === 'POST' && url.pathname === '/v1/fleet/login') {
       const input = await tinyBody(req);
-      if (input.action === 'start') return reply(res, 200, await beginLogin());
-      if (input.action === 'cancel') { stopLogin('Sign-in cancelled.'); return reply(res, 200, loginView()); }
+      if (input.action === 'start') { await beginLogin(); return reply(res, 200, loginView()); }
+      if (input.action === 'cancel') { if (awaitingSignIn(login)) stopLogin('Sign-in cancelled.'); return reply(res, 200, loginView()); }
       return reply(res, 400, { error: 'Unknown login action.' });
     }
     if (req.method === 'POST' && url.pathname === '/v1/fleet/action') {
