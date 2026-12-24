@@ -5,6 +5,7 @@ import { chmod, cp, lstat, mkdir, readFile, readdir, rename, rm, symlink, unlink
 import { dirname, isAbsolute, join, normalize } from 'node:path';
 import { spawn } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
+import { parseProxyUrl, proxyView, validateProxy } from './rendered-proxy.mjs';
 
 const absolute = p => typeof p === 'string' && isAbsolute(p) && normalize(p) === p && !p.includes('\0');
 const USERNAME = /^[A-Za-z0-9_]{3,16}$/;
@@ -67,8 +68,8 @@ async function digest(path) {
 }
 
 function validateConfig(c) {
-  for (const key of ['fleetDir', 'runtimeDir', 'socket', 'controller', 'launcher', 'java', 'logConfig', 'cameraWorker', 'modLock', 'templateData', 'templateGame', 'templateRoot', 'templateProfile', 'gameAssets', 'gameLibraries', 'gameVersions']) {
-    if (!absolute(c[key] ?? '')) throw new Error(`Invalid fleet settings path: ${key}`);
+  for (const key of ['fleetDir', 'runtimeDir', 'socket', 'controller', 'launcher', 'java', 'logConfig', 'cameraWorker', 'modLock', 'templateData', 'templateGame', 'templateRoot', 'templateProfile', 'gameAssets', 'gameLibraries', 'gameVersions', 'proxyShim']) {
+    if (!absolute(c[key] ?? '') || (key === 'proxyShim' && /\s/.test(c[key]))) throw new Error(`Invalid fleet settings path: ${key}`);
   }
   if (!absolute(c.primary?.socket) || !absolute(c.primary?.stateDir) || !absolute(c.primary?.cgroup)) throw new Error('Configure the primary rendered slot paths.');
   if (!USERNAME.test(c.primary?.username ?? '') || !SLOT_ID.test(c.primary?.username?.toLowerCase() ?? '')) throw new Error('Invalid primary slot username.');
@@ -147,7 +148,9 @@ async function loadRegistry() {
     if (!Array.isArray(raw.slots)) throw new Error('registry has no slots');
     for (const item of raw.slots) {
       if (SLOT_ID.test(item?.id) && USERNAME.test(item?.username ?? '') && item.id === item.username.toLowerCase() && Number.isInteger(item?.display)) {
-        slots.push({ id: item.id, name: item.name || item.username, username: item.username, profile: config.templateProfileName, autoAfk: item.autoAfk !== false, createdAt: item.createdAt || Date.now(), display: item.display });
+        const proxy = item.proxy === undefined ? undefined : validateProxy(item.proxy);
+        if (item.proxy !== undefined && !proxy) console.warn(`Fleet slot ${item.id} proxy settings were ignored.`);
+        slots.push({ id: item.id, name: item.name || item.username, username: item.username, profile: config.templateProfileName, autoAfk: item.autoAfk !== false, createdAt: item.createdAt || Date.now(), display: item.display, ...(proxy ? { proxy } : {}) });
       }
     }
     // Repair duplicate or reserved displays before new slots are allocated.
@@ -165,7 +168,7 @@ async function saveRegistry() {
   const temporary = `${registryFile}-${randomUUID()}.json`;
   const saved = {
     primaryAutoAfk,
-    slots: slots.map(({ id, name, username, profile, autoAfk, createdAt, display }) => ({ id, name, username, profile, autoAfk, createdAt, display })),
+    slots: slots.map(({ id, name, username, profile, autoAfk, createdAt, display, proxy }) => ({ id, name, username, profile, autoAfk, createdAt, display, ...(proxy ? { proxy } : {}) })),
   };
   await writeFile(temporary, JSON.stringify(saved, null, 2), { mode: 0o600 });
   await rename(temporary, registryFile);
@@ -261,6 +264,7 @@ function rendererConfig(slot) {
     balanceHistoryFile: paths.balance,
     restartVerifiedLocalCrash: false,
     chatEnabled: true,
+    ...(slot.proxy ? { proxy: slot.proxy, proxyShim: config.proxyShim } : {}),
   };
 }
 
@@ -282,6 +286,26 @@ async function createSlot(username, sourceData) {
   await saveRegistry();
   await startSlot(slot);
   return slot;
+}
+
+async function setSlotProxy(slot, raw) {
+  if (slot.primary) throw new Error('The primary slot stays direct; its managed service is not touched by the fleet.');
+  const proxy = parseProxyUrl(raw);
+  const previous = slot.proxy;
+  if (proxy) slot.proxy = proxy; else delete slot.proxy;
+  try {
+    const paths = slotPaths(slot);
+    await writeFile(paths.renderer, JSON.stringify(rendererConfig(slot), null, 2), { mode: 0o600 });
+    await saveRegistry();
+  } catch (error) {
+    if (previous) slot.proxy = previous; else delete slot.proxy;
+    throw error;
+  }
+  if (JSON.stringify(proxy) !== JSON.stringify(previous ?? null) && slot.proc) {
+    await stopSlotProcess(slot);
+    await startSlot(slot);
+  }
+  return proxyView(slot.proxy);
 }
 
 async function slotStatus(slot) {
@@ -394,6 +418,7 @@ async function fleetStatus() {
       cameraReady: ready && view?.cameraReady === true,
       afk: ready && view?.afk ? view.afk : undefined,
       autoAfk: slot.autoAfk !== false,
+      proxy: proxyView(slot.proxy),
       memoryMiB: await slotMemoryMiB(slot), memoryMaxMiB: slot.memoryMaxMiB,
       processAlive: slot.primary ? ready : Boolean(slot.proc && slot.proc.exitCode === null),
     };
@@ -560,6 +585,14 @@ const server = createServer(async (req, res) => {
       if (slot.primary) return reply(res, 409, { error: 'The primary slot cannot be removed.' });
       await removeSlot(slot);
       return reply(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && url.pathname === '/v1/fleet/proxy') {
+      const input = await tinyBody(req);
+      const slot = slotForId(input.slot);
+      if (!slot) return reply(res, 404, { error: 'Fleet slot not found.' });
+      if (typeof input.proxy !== 'string') return reply(res, 400, { error: 'Enter a proxy URL or an empty string.' });
+      try { return reply(res, 200, { ok: true, proxy: await setSlotProxy(slot, input.proxy) }); }
+      catch (error) { return reply(res, slot.primary ? 409 : 400, { error: error.message }); }
     }
     return reply(res, 404, { error: 'Unknown fleet route.' });
   } catch (error) {

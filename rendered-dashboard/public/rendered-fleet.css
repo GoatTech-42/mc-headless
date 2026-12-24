@@ -40,6 +40,7 @@
 .fleet-balance { color: var(--success, #86c6a2) !important; }
 .fleet-rambar { height: 3px; overflow: hidden; margin-bottom: 11px; border-radius: 99px; background: var(--surface, #1c1d21); }
 .fleet-rambar i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent, #a6bcff); transition: width .5s ease; }
+.fleet-proxy-row { grid-column: 1 / -1; }
 .fleet-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .fleet-actions button { padding: 6px 10px; border-radius: 5px; font: 600 10px/1.2 var(--mono, monospace); letter-spacing: .02em; }
 .fleet-btn-start { border-color: rgba(134, 198, 162, .35); color: var(--success, #86c6a2); background: rgba(134, 198, 162, .07); }

@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { setTimeout as wait } from 'node:timers/promises';
 import { tryAcquireGameSession } from './rendered-session-lock.mjs';
 import { verifyRenderedModPack } from './rendered-mod-verifier.mjs';
+import { validateProxy } from './rendered-proxy.mjs';
 
 const run = promisify(execFile);
 const absolute = p => typeof p==='string' && isAbsolute(p) && normalize(p)===p && !p.includes('\0');
@@ -17,6 +18,8 @@ export function validateRenderedConfig(c) {
   for(const key of ['stateDir','runtimeDir','sessionLock','launcher','java','profileDir','gameLog','logConfig','cameraWorker','cameraDir']) {
     if(!absolute(c[key])) throw new Error('Invalid rendered service path.');
   }
+  if(c.proxy!==undefined && !validateProxy(c.proxy))throw new Error('Invalid rendered proxy settings.');
+  if(c.proxy && (!absolute(c.proxyShim) || /\s/.test(c.proxyShim)))throw new Error('Configure the rendered proxy shim.');
   if((c.modLock||c.modDir) && (!absolute(c.modLock)||!absolute(c.modDir)))throw new Error('Configure the complete rendered mod lock and directory.');
   if(c.modLock && c.modDir!==join(c.stateDir,'home','mc','fabric-1.21.11-0.20.1','mods'))throw new Error('The mod lock must cover the pinned renderer profile directory.');
   if(!PROFILE.test(c.profile??'') || !TARGET.test(c.server??'') || Number(c.server.split(':').at(-1))<1 || Number(c.server.split(':').at(-1))>65535)
@@ -103,6 +106,7 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
         // The profile launch must use the tested capped Log4j configuration;
         // keep private log directories and package caps in the unit, not this file.
         await access(c.logConfig);
+        if(c.proxy)await access(c.proxyShim);
         if(c.modLock)await verifyRenderedModPack(c.modLock,c.modDir);
         work=await mkdtemp(join(c.runtimeDir,'render-session-'));await chmod(work,0o700);
         const chatPath=join(work,'chat.sock');
@@ -127,6 +131,8 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
           APPDATA:join(home,'config'),LOCALAPPDATA:data,XDG_CONFIG_HOME:join(home,'config'),XDG_DATA_HOME:data,
           XDG_STATE_HOME:join(home,'state'),XDG_CACHE_HOME:join(home,'cache'),TEMP:join(home,'temp'),TMP:join(home,'temp'),TMPDIR:join(home,'temp'),
           JAVA_HOME:dirname(dirname(c.java)),PATH:dirname(c.java),LIBGL_ALWAYS_SOFTWARE:'1',LP_NUM_THREADS:'2',
+          ...(c.proxy?{LD_PRELOAD:c.proxyShim,MCH_PROXY_MODE:c.proxy.mode,MCH_PROXY_HOST:c.proxy.host,MCH_PROXY_PORT:String(c.proxy.port),
+            MCH_PROXY_USER:c.proxy.username??'',MCH_PROXY_PASS:c.proxy.password??''}:{}),
           _JAVA_OPTIONS:`-XX:ActiveProcessorCount=2 -Dlog4j.configurationFile=${c.logConfig} -Dlog4j2.configurationFile=${c.logConfig} -Dmch.render.log.dir=${dirname(c.gameLog)}`}});
         observeLines(game.child.stdout,onLine);game.child.stderr.resume();
         camera=childGroup('/usr/bin/python3',[c.cameraWorker,'--display',String(c.display),'--xauthority',auth,'--log',c.gameLog,'--output',c.cameraDir],{env});

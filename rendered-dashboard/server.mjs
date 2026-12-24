@@ -305,7 +305,7 @@ export async function createDashboard({ config: settings, dataDir, credential, c
       controlAvailable: ready, inWorld: ready && state === 'Running' ? slot.inWorld === true : null,
       cameraReady: ready && slot.cameraReady === true, afk: ready && slot.afk ? slot.afk : undefined,
       primary: slot.primary === true,
-      autoAfk: slot.autoAfk !== false, memoryMiB: Number.isFinite(slot.memoryMiB) ? slot.memoryMiB : null,
+      autoAfk: slot.autoAfk !== false, proxy: slot.proxy ?? null, memoryMiB: Number.isFinite(slot.memoryMiB) ? slot.memoryMiB : null,
       memoryMaxMiB: Number.isFinite(slot.memoryMaxMiB) ? slot.memoryMaxMiB : null,
     };
   }
@@ -638,6 +638,14 @@ export async function createDashboard({ config: settings, dataDir, credential, c
         const slotId = fleetSlotId(input.clientId);
         if (!slotId) throw problem(404, 'Fleet client not found.');
         return json(response, 200, await fleet.remove(slotId).catch(error => { throw problem(409, error.message); }));
+      }
+      case '/api/fleet/proxy': {
+        if (!fleet) throw problem(404, 'Fleet management is not enabled.');
+        if (typeof input.clientId !== 'string') throw problem(400, 'Choose a fleet client to configure.');
+        const slotId = fleetSlotId(input.clientId);
+        if (!slotId) throw problem(404, 'Fleet client not found.');
+        if (typeof input.proxy !== 'string' || input.proxy.length > 512) throw problem(400, 'Enter a proxy URL or leave it empty.');
+        return json(response, 200, await fleet.proxy(slotId, input.proxy).catch(error => { throw problem(400, error.message); }));
       }
       case '/api/activity': return json(response, 200, { ok: true });
       case '/api/logout':

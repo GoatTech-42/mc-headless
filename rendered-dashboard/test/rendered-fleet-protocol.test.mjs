@@ -32,10 +32,12 @@ test('fleet client routes typed requests over the owner socket and rejects error
   const client = createFleetClient(socket);
   assert.deepEqual(await client.action('newacct', 'start-afk'), { ok: true });
   assert.deepEqual(await client.chat('newacct', { message: 'hello' }), { ok: true });
+  assert.deepEqual(await client.proxy('newacct', 'socks5://127.0.0.1:1080'), { ok: true });
   await assert.rejects(client.remove('x3xa'), /primary slot cannot be removed/);
   assert.deepEqual(seen, [
     ['POST', '/v1/fleet/action', { slot: 'newacct', action: 'start-afk' }],
     ['POST', '/v1/fleet/chat', { slot: 'newacct', message: 'hello' }],
+    ['POST', '/v1/fleet/proxy', { slot: 'newacct', proxy: 'socks5://127.0.0.1:1080' }],
     ['POST', '/v1/fleet/remove', { slot: 'x3xa' }],
   ]);
 });

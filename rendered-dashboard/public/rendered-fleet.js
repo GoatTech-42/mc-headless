@@ -50,6 +50,7 @@ function createRenderedFleet() {
         <div><span>AFK</span><strong class="fleet-afk"></strong></div>
         <div><span>Balance</span><strong class="fleet-balance">—</strong></div>
         <div><span>Memory</span><strong class="fleet-ram">—</strong></div>
+        <div class="fleet-proxy-row"><span>Proxy</span><strong class="fleet-proxy">Direct</strong></div>
       </div>
       <div class="fleet-rambar"><i></i></div>
       <p class="axe-expiry-alert fleet-axe-alert" role="status" hidden></p>
@@ -107,6 +108,9 @@ function createRenderedFleet() {
     const latest = history.reduce((newest, sample) => !newest || (sample?.time ?? 0) > (newest.time ?? 0) ? sample : newest, null) ?? balance;
     if (latest?.amount) card.querySelector('.fleet-balance').textContent = latest.amount;
     card.querySelector('.fleet-ram').textContent = `${formatMiB(client.memoryMiB)} / ${formatMiB(client.memoryMaxMiB)}`;
+    const proxyText = card.querySelector('.fleet-proxy');
+    proxyText.textContent = client.proxy?.label || 'Direct';
+    proxyText.title = client.proxy ? 'Game traffic routes through this proxy' : 'Game traffic connects directly';
     const bar = card.querySelector('.fleet-rambar i');
     bar.style.width = client.memoryMaxMiB ? `${Math.min(100, (client.memoryMiB || 0) / client.memoryMaxMiB * 100)}%` : '0%';
     const shot = card.querySelector('.fleet-shot');
@@ -158,6 +162,30 @@ function createRenderedFleet() {
       button(client.status === 'Running' ? 'Start AFK' : 'Start + AFK', 'rendered-start-afk', 'fleet-btn-start');
       if (client.status === 'Running') button('Stop', 'stop', 'quiet');
     }
+    const proxyBtn = document.createElement('button');
+    proxyBtn.type = 'button';
+    proxyBtn.className = 'quiet';
+    proxyBtn.textContent = client.proxy ? 'Edit proxy' : 'Proxy';
+    proxyBtn.disabled = client.primary === true || client.id === 'rendered-primary' || helpers.preview;
+    if (client.primary === true || client.id === 'rendered-primary') proxyBtn.title = 'Primary slot stays direct while its managed service is untouched.';
+    proxyBtn.onclick = async () => {
+      const current = client.proxy?.label || '';
+      const message = client.proxy
+        ? `Current: ${current}${client.proxy.hasPassword ? ' (password saved; re-enter full URL to keep auth)' : ''}\nEnter the full proxy URL (socks5:// or http://), or leave blank to remove it:`
+        : 'Enter a proxy URL (socks5:// or http://host:port, optional user:pass@):';
+      const value = prompt(message, client.proxy?.hasPassword ? '' : current);
+      if (value === null) return;
+      proxyBtn.disabled = true;
+      try {
+        await helpers.request('/api/fleet/proxy', { clientId: client.id, proxy: value.trim() });
+        await helpers.refresh();
+      } catch (error) {
+        proxyBtn.disabled = false;
+        proxyBtn.title = error.message;
+        alert(error.message);
+      }
+    };
+    actions.append(proxyBtn);
     const remove = card.querySelector('.fleet-remove');
     remove.hidden = client.primary === true || client.id === 'rendered-primary' || client.id === 'rendered-x3xa' || helpers.preview;
     remove.onclick = async () => {
