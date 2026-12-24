@@ -223,6 +223,11 @@ function createRenderedFleet() {
     if (lastState && lastHelpers) render(lastState, lastHelpers);
   }
 
+  function confirmedLogin(view) {
+    return view.state === 'idle' && !!view.slot && (lastState?.clients ?? [])
+      .some(client => client.engine === 'rendered' && client.slotId === view.slot);
+  }
+
   async function pollLogin() {
     if (!lastHelpers) return;
     try {
@@ -231,7 +236,7 @@ function createRenderedFleet() {
       if (['starting', 'waiting', 'provisioning'].includes(view.state)) {
         clearTimeout(loginTimer);
         loginTimer = setTimeout(pollLogin, 1800);
-      } else if (view.state === 'idle' && view.slot) {
+      } else if (view.state === 'idle' && view.slot && !confirmedLogin(view)) {
         await lastHelpers.refresh();
       }
     } catch (error) {
@@ -260,14 +265,13 @@ function createRenderedFleet() {
     if (!loginPanel) return;
     clearInterval(codeCountdown);
     loginPanel.hidden = false;
-    if (view.state === 'idle' && !view.code && view.message && loginPanel.dataset.done === '1') {
-      loginBody.innerHTML = `<div class="fleet-login-row"><strong>Done.</strong><span>${escapeHtml(view.message)}</span><button type="button" id="fleet-login-close">Close</button></div>`;
-      loginPanel.querySelector('#fleet-login-close').onclick = () => { loginPanel.hidden = true; panel.querySelector('#fleet-add').disabled = false; };
+    if (view.state === 'idle' && (!view.message || confirmedLogin(view))) {
+      clearTimeout(loginTimer);
+      loginBody.replaceChildren();
+      loginPanel.hidden = true;
+      panel.querySelector('#fleet-add').disabled = false;
       return;
     }
-    if (view.state === 'idle' && !view.message) { loginPanel.hidden = true; panel.querySelector('#fleet-add').disabled = false; return; }
-    loginPanel.dataset.done = '';
-    loginPanel.hidden = false;
     panel.querySelector('#fleet-add').disabled = true;
     const code = view.code ? `<div class="fleet-code-row"><code>${escapeHtml(view.code)}</code><button type="button" id="fleet-copy-code">Copy code</button></div>` : '';
     const link = view.link ? `<p><a href="${escapeHtml(view.link)}" target="_blank" rel="noopener noreferrer">Open Microsoft sign-in link</a> <button type="button" id="fleet-copy-link">Copy link</button></p>` : '';
@@ -292,7 +296,6 @@ function createRenderedFleet() {
     const copy = (id, value) => { const el = loginBody.querySelector(id); if (el) el.onclick = () => { void navigator.clipboard?.writeText(value); el.textContent = 'Copied'; }; };
     if (view.code) copy('#fleet-copy-code', view.code);
     if (view.link) copy('#fleet-copy-link', view.link);
-    if (view.state === 'idle' && view.message) loginPanel.dataset.done = '1';
     if (busy) { clearTimeout(loginTimer); loginTimer = setTimeout(pollLogin, 1500); }
   }
 
