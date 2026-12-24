@@ -52,6 +52,7 @@ function createRenderedFleet() {
         <div><span>Memory</span><strong class="fleet-ram">—</strong></div>
       </div>
       <div class="fleet-rambar"><i></i></div>
+      <p class="axe-expiry-alert fleet-axe-alert" role="status" hidden></p>
       <div class="fleet-actions"></div>`;
     cards.append(card);
     cardMap.set(client.id, card);
@@ -71,6 +72,23 @@ function createRenderedFleet() {
     return 'In world · not armed';
   }
 
+  function paintAxeAlert(card, client, offline) {
+    const alert = card.querySelector('.fleet-axe-alert');
+    const now = Date.now();
+    const inventory = card._telemetry?.radar?.inventory;
+    const stack = Number.isInteger(inventory?.selected) && inventory.selected >= 0 && inventory.selected < 9
+      ? inventory.slots?.[36 + inventory.selected] : null;
+    const remaining = Number.isSafeInteger(stack?.expiresAt) ? stack.expiresAt - now : Infinity;
+    const fresh = !offline && client.status === 'Running' && client.inWorld === true &&
+      now - card._axeSampledAt < 20_000 && !card._axeTelemetryFailed && card._telemetry?.radar?.connected === true;
+    const label = fresh && stack?.id === 'minecraft:netherite_axe' && remaining < 3_600_000
+      ? remaining <= 0 ? `${stack.name} expired`
+        : `${stack.name} expires in ${remaining < 60_000 ? 'under a minute' : Math.ceil(remaining / 60_000) + ' min'}`
+      : '';
+    if (alert.textContent !== label) alert.textContent = label;
+    alert.hidden = !label;
+  }
+
   function paintCard(client, helpers) {
     const card = cardFor(client);
     card.hidden = false;
@@ -83,6 +101,7 @@ function createRenderedFleet() {
     state.dataset.status = client.status;
     card.querySelector('.fleet-account').textContent = client.account || client.username || client.profile || '—';
     card.querySelector('.fleet-afk').textContent = flowLabel(client);
+    paintAxeAlert(card, client, helpers.offline);
     const balance = card._telemetry?.donutBalance;
     const history = Array.isArray(balance?.history) ? balance.history : [];
     const latest = history.reduce((newest, sample) => !newest || (sample?.time ?? 0) > (newest.time ?? 0) ? sample : newest, null) ?? balance;
@@ -153,11 +172,21 @@ function createRenderedFleet() {
     if (!panel || panel.hidden || document.hidden || !lastHelpers) return;
     const clients = (lastState?.clients ?? []).filter(client => client.engine === 'rendered');
     for (const client of clients) {
+      const card = cardMap.get(client.id);
+      if (!card) continue;
+      const sampledAt = Date.now();
       try {
         const telemetry = await lastHelpers.request(`/api/client-telemetry?client=${encodeURIComponent(client.id)}`);
-        const card = cardMap.get(client.id);
-        if (card) card._telemetry = telemetry;
-      } catch {}
+        if (sampledAt < (card._axeSampledAt ?? 0)) continue;
+        card._telemetry = telemetry;
+        card._axeSampledAt = sampledAt;
+        card._axeTelemetryFailed = false;
+      } catch {
+        if (sampledAt >= (card._axeSampledAt ?? 0)) {
+          card._axeSampledAt = sampledAt;
+          card._axeTelemetryFailed = true;
+        }
+      }
     }
     if (lastState && lastHelpers) render(lastState, lastHelpers);
   }
