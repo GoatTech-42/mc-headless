@@ -25,6 +25,14 @@
 .rendered-only #rendered-camera { grid-column:2; order:1; min-width:0; }
 .rendered-only .station-lower { grid-column:1; order:2; display:block; padding:0; margin:0; }
 .rendered-only #entity-radar { grid-column:2; order:3; margin:0; }
+
+/* Pair chat with the live view and let the chat feed use the shared row. */
+@media (min-width:771px) {
+  .rendered-only #private-chat { grid-column:1; order:0; align-self:stretch; grid-template-rows:auto minmax(0,1fr) auto; }
+  .rendered-only #private-chat-feed { max-height:none; }
+  .rendered-only .station-work:has(> #private-chat:not([hidden])) #client-widgets { order:2; }
+  .rendered-only .station-work:has(> #private-chat:not([hidden])) .station-lower { grid-column:1/-1; order:4; }
+}
 .rendered-only .rendered-camera img { border-radius:4px; }
 .rendered-only .balance-reading .balance-rate { font-weight:550; margin-top:7px; }
 .rendered-only #rendered-camera-status { margin:0; }
