@@ -17,7 +17,9 @@ RestartSec=30
 TimeoutStopSec=12
 KillMode=control-group
 CPUQuota=150%
-MemoryMax=2450M
+# 1,400 MiB is enough for the low-memory rendered profile below; raise only
+# after measuring a real session on your host.
+MemoryMax=1400M
 MemorySwapMax=0
 TasksMax=140
 UMask=0077
