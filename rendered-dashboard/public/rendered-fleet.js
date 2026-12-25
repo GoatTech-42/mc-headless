@@ -175,8 +175,8 @@ function createRenderedFleet() {
     proxyBtn.onclick = async () => {
       const current = client.proxy?.label || '';
       const message = client.proxy
-        ? `Current: ${current}${client.proxy.hasPassword ? ' (password saved; re-enter full URL to keep auth)' : ''}\nEnter the full proxy URL (socks5:// or http://), or leave blank to remove it:`
-        : 'Enter a proxy URL (socks5:// or http://host:port, optional user:pass@):';
+        ? `Current: ${current}${client.proxy.hasPassword ? ' (password saved; re-enter full URL to keep auth)' : ''}\nEnter the full proxy URL (socks5://, socks5h:// or http://), or leave blank to remove it:`
+        : 'Enter a proxy URL (socks5://, socks5h:// or http://host:port, optional user:pass@):';
       const value = prompt(message, client.proxy?.hasPassword ? '' : current);
       if (value === null) return;
       proxyBtn.disabled = true;

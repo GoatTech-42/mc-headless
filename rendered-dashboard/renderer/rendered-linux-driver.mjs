@@ -26,6 +26,8 @@ export function validateRenderedConfig(c) {
     throw new Error('Approve one rendered profile and server.');
   if(/\s/.test(c.logConfig) || /\s/.test(c.gameLog))throw new Error('Use safe log configuration paths.');
   if(!Number.isInteger(c.display) || c.display<100 || c.display>4096) throw new Error('Use a dedicated rendered display.');
+  if(c.externalDisplay!==undefined && typeof c.externalDisplay!=='boolean') throw new Error('Rendered external display flag must be boolean.');
+  if(c.externalDisplay && (!absolute(c.displayAuth) || /\s/.test(c.displayAuth))) throw new Error('Configure the rendered display auth file.');
   return {...c};
 }
 
@@ -111,18 +113,21 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
         work=await mkdtemp(join(c.runtimeDir,'render-session-'));await chmod(work,0o700);
         const chatPath=join(work,'chat.sock');
         if(c.chatEnabled===true && Buffer.byteLength(chatPath)>=104)throw new Error('Private chat socket path is too long.');
-        const auth=join(work,'Xauthority');await writeFile(auth,'',{mode:0o600,flag:'wx'});
-        const env={DISPLAY:display,XAUTHORITY:auth,LANG:'C.UTF-8'};
-        const cookie=randomBytes(16).toString('hex');
-        await run('/usr/bin/xauth',['-f',auth,'add',display,'.',cookie],{env,timeout:2000});
-        x11=childGroup('/usr/bin/Xvfb',[display,'-screen','0','768x432x24','-nolisten','tcp','-auth',auth],{env});
-        x11.child.stdout.resume();x11.child.stderr.resume();
+        const auth=join(work,'Xauthority');
+        if(c.externalDisplay){await access(c.displayAuth);}else await writeFile(auth,'',{mode:0o600,flag:'wx'});
+        const env={DISPLAY:display,XAUTHORITY:c.externalDisplay?c.displayAuth:auth,LANG:'C.UTF-8'};
+        if(!c.externalDisplay){
+          const cookie=randomBytes(16).toString('hex');
+          await run('/usr/bin/xauth',['-f',auth,'add',display,'.',cookie],{env,timeout:2000});
+          x11=childGroup('/usr/bin/Xvfb',[display,'-screen','0','768x432x24','-nolisten','tcp','-auth',auth],{env});
+          x11.child.stdout.resume();x11.child.stderr.resume();
+        }
         let ready=false;
         for(let i=0;i<20;i++){
           try{await run('/usr/bin/xdpyinfo',[],{env,timeout:300,maxBuffer:128*1024});ready=true;break;}
           catch{await wait(150);}
         }
-        if(!ready)throw new Error('Private rendered display did not start.');
+        if(!ready)throw new Error(c.externalDisplay?'External rendered display did not start.':'Private rendered display did not start.');
         const home=join(c.stateDir,'home'); const data=join(home,'data'); const gameDir=join(home,'mc');
         const argv=[`-Duser.home=${home}`,`-Dhmc.files.location=${data}`,`-Dhmc.files.mc=${gameDir}`,
           '-Dhmc.files.mc-detect=false','-Dhmc.jline.enabled=false','-Dhmc.log.file=false','-Dhmc.java.download=false','-Dhmc.updater.enabled=false',
@@ -130,12 +135,13 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
         game=childGroup(c.launcher,argv,{cwd:c.stateDir,env:{...env,...(c.chatEnabled===true?{MCH_PRIVATE_CHAT_SOCKET:chatPath}:{}),HOME:home,USERPROFILE:home,
           APPDATA:join(home,'config'),LOCALAPPDATA:data,XDG_CONFIG_HOME:join(home,'config'),XDG_DATA_HOME:data,
           XDG_STATE_HOME:join(home,'state'),XDG_CACHE_HOME:join(home,'cache'),TEMP:join(home,'temp'),TMP:join(home,'temp'),TMPDIR:join(home,'temp'),
-          JAVA_HOME:dirname(dirname(c.java)),PATH:dirname(c.java),LIBGL_ALWAYS_SOFTWARE:'1',LP_NUM_THREADS:'2',
+          JAVA_HOME:dirname(dirname(c.java)),PATH:dirname(c.java),...c.externalDisplay?{}:{LIBGL_ALWAYS_SOFTWARE:'1',LP_NUM_THREADS:'1'},MALLOC_ARENA_MAX:'1',MALLOC_TRIM_THRESHOLD_:'131072',MALLOC_MMAP_THRESHOLD_:'131072',
           ...(c.proxy?{LD_PRELOAD:c.proxyShim,MCH_PROXY_MODE:c.proxy.mode,MCH_PROXY_HOST:c.proxy.host,MCH_PROXY_PORT:String(c.proxy.port),
             MCH_PROXY_USER:c.proxy.username??'',MCH_PROXY_PASS:c.proxy.password??''}:{}),
-          _JAVA_OPTIONS:`-XX:ActiveProcessorCount=2 -Dlog4j.configurationFile=${c.logConfig} -Dlog4j2.configurationFile=${c.logConfig} -Dmch.render.log.dir=${dirname(c.gameLog)}`}});
+          // Low-heap AFK profile: Serial GC avoids G1 region and worker overhead on a small heap.
+          _JAVA_OPTIONS:`-Xms64M -Xmx352M -Xmn24M -Xss512k -XX:+UseSerialGC -XX:MaxMetaspaceSize=144M -XX:ReservedCodeCacheSize=32M -XX:MaxDirectMemorySize=64M -XX:ActiveProcessorCount=1 -XX:CICompilerCount=1 -XX:TieredStopAtLevel=1 -Dlog4j.configurationFile=${c.logConfig} -Dlog4j2.configurationFile=${c.logConfig} -Dmch.render.log.dir=${dirname(c.gameLog)}`}});
         observeLines(game.child.stdout,onLine);game.child.stderr.resume();
-        camera=childGroup('/usr/bin/python3',[c.cameraWorker,'--display',String(c.display),'--xauthority',auth,'--log',c.gameLog,'--output',c.cameraDir],{env});
+        camera=childGroup('/usr/bin/python3',[c.cameraWorker,'--display',String(c.display),'--xauthority',c.externalDisplay?c.displayAuth:auth,'--log',c.gameLog,'--output',c.cameraDir],{env});
         camera.child.stdout.resume();camera.child.stderr.resume();
         const key=async (down)=>{
           if(down) {

@@ -30,8 +30,9 @@ export function parseProxyUrl(raw) {
   if (text.length > 512 || /[\0\r\n]/.test(text)) throw new Error('Proxy URL is too long or contains invalid characters.');
   let url;
   try { url = new URL(text); } catch { throw new Error('Use a proxy URL like socks5://host:port or http://host:port.'); }
-  const protocol = url.protocol.replace(/:$/, '');
-  if (!MODES.has(protocol)) throw new Error('Proxy must use socks5:// or http://.');
+  const scheme = url.protocol.replace(/:$/, '').toLowerCase();
+  const protocol = scheme === 'socks5h' ? 'socks5' : scheme;
+  if (!MODES.has(protocol)) throw new Error('Proxy must use socks5://, socks5h:// or http://.');
   if ((url.pathname && url.pathname !== '/') || url.search || url.hash) throw new Error('Proxy URL must not include a path, query or fragment.');
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (!validHost(host)) throw new Error('Proxy host is not valid.');

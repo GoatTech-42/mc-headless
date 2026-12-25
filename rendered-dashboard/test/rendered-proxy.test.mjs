@@ -13,6 +13,7 @@ test('proxy URLs parse, normalize and redact credentials', () => {
 
   assert.deepEqual(parseProxyUrl('http://127.0.0.1:8080'), { mode: 'http', host: '127.0.0.1', port: 8080 });
   assert.deepEqual(parseProxyUrl('socks5://[::1]:1080'), { mode: 'socks5', host: '::1', port: 1080 });
+  assert.deepEqual(parseProxyUrl('socks5h://176.241.182.72:1080'), { mode: 'socks5', host: '176.241.182.72', port: 1080 });
   assert.equal(parseProxyUrl(''), null);
 });
 
