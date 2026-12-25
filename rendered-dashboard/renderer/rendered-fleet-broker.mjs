@@ -454,7 +454,7 @@ async function fleetStatus() {
       afk: ready && view?.afk ? view.afk : undefined,
       autoAfk: slot.autoAfk !== false,
       proxy: proxyView(slot.proxy),
-      memoryMiB: await slotMemoryMiB(slot), memoryMaxMiB: slot.memoryMaxMiB,
+      memoryMiB: await slotMemoryMiB(slot), memoryMaxMiB: slot.primary ? config.primaryMemoryMaxMiB : config.slotMemoryMaxMiB,
       processAlive: slot.primary ? ready : Boolean(slot.proc && slot.proc.exitCode === null),
       ...(waiting ? { waitingReason: slot.startBlocked } : {}),
     };
