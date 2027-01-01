@@ -14,7 +14,7 @@ class Sessions(unittest.TestCase):
             'javaXstsToken': {'expireTimeMs': int((time.time() + 60) * 1000)},
             'xblUserToken': {'expireTimeMs': int((time.time() + 86400) * 1000)}}}}, open(self.path, 'w'))
         m.stores = lambda: {'a': self.path}
-        m.health.clear(); m.down.clear(); m.last_alerts.clear()
+        m.health.clear(); m.down.clear(); m.errored.clear(); m.last_alerts.clear()
         self.real = (m.refresh_msa, m.check_xbox)
         m.refresh_msa = lambda c, t: {'access_token': 'new', 'refresh_token': 'r2', 'expires_in': 86400}
         m.check_xbox = lambda c, a: None
@@ -58,6 +58,11 @@ class Sessions(unittest.TestCase):
         m.tick([client(status='Stopped', autoAfk=False, inWorld=None)], {}, time.time())
         self.assertEqual(self.account()['msaToken']['refreshToken'], 'r2')
         self.assertIsNone(self.rows()[0]['alert'])
+
+    def test_brief_error_is_quiet_but_a_lasting_one_alerts(self):
+        now = time.time(); c = client(status='Error', autoAfk=False, inWorld=None)
+        m.tick([c], {}, now); self.assertIsNone(self.rows()[0]['alert'])
+        m.tick([c], {}, now + 70); self.assertIn('failed to start', self.rows()[0]['alert'])
 
 if __name__ == '__main__':
     unittest.main()

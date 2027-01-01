@@ -22,6 +22,7 @@ DOWN_ALERT = 720           # should be in world, is not: longer than the normal 
 
 health = {}                # slot -> last check
 down = {}                  # slot -> since when a client that should be up is not
+errored = {}               # slot -> since when it has been in Error; a restarting supervisor shows it briefly
 
 def say(*a): print(*a, flush=True)
 
@@ -175,7 +176,7 @@ def alert_for(slot, c, s, now):
         return f'still not back after {s["tries"]} reconnects ({why})'
     if slot in down and now - down[slot] > DOWN_ALERT:
         return f'down for {int((now - down[slot]) / 60)} min ({why})'
-    if c.get('status') == 'Error' and not c.get('autoAfk'):
+    if c.get('status') == 'Error' and not c.get('autoAfk') and now - errored.get(slot, now) >= 60:
         return f'failed to start ({why})'
     return None
 
@@ -194,6 +195,10 @@ def tick(clients, states, now):
             down.setdefault(slot, now)
         else:
             down.pop(slot, None)
+        if c and c.get('status') == 'Error':
+            errored.setdefault(slot, now)
+        else:
+            errored.pop(slot, None)
         stopped = not c or (c.get('status') == 'Stopped' and not s.get('mid_restart'))
         if stopped and now - health.get(slot, {}).get('tried', 0) > KEEPALIVE:
             diagnose(slot, 'routine refresh while stopped', now)
