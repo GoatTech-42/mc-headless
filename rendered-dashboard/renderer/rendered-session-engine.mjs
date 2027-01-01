@@ -55,7 +55,7 @@ export function createRenderedSessionEngine({ driver, now=Date.now, pause, joinD
     const found=/^(?:\s*>)*\s*\[\d{2}:\d{2}:\d{2}\] \[Render thread\/INFO\]: \[System\] \[CHAT\] (.*)$/.exec(line.replace(/\x1b\[[0-9;]*m/g,'').replace(/\u00a7./g,''));
     if(!found)return;
     const text=found[1].trim().replace(/\u2019/g,"'");
-    if(text==="You moved, so you're no longer AFK.") {
+    if(text==="You moved, so you're no longer AFK." || text==="You're no longer AFK.") {
       if(afkPending)return;
       afkPending=true; afkTries=0; scheduleAfk(session,delayMs);
     } else if(text.startsWith("You're now AFK.")) {
