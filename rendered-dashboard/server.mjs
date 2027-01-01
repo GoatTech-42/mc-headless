@@ -589,6 +589,11 @@ export async function createDashboard({ config: settings, dataDir, credential, c
       }
       return json(response, 200, accounts.telemetry(id));
     }
+    if (request.method === 'GET' && url.pathname === '/api/session-health') {
+      // written by the host's reconnect service: one line per saved account, never a token
+      const report = fleet ? await readFile(join(dirname(config.renderedFleetSocket), 'accounts.json'), 'utf8').then(JSON.parse).catch(() => null) : null;
+      return json(response, 200, report ?? { updated: 0, accounts: [] });
+    }
     if (request.method === 'GET' && url.pathname === '/api/fleet/login') {
       if (!fleet) throw problem(404, 'Fleet login is not enabled.');
       return json(response, 200, await fleet.loginStatus().catch(error => ({ state: 'error', message: error.message })));

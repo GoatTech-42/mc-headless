@@ -20,6 +20,7 @@
   <script src="/rendered-chat.js?v=2" defer></script>
   <script src="/rendered-fleet.js?v=1" defer></script>
   <script src="/rendered-station.js?v=fieldstation" defer></script>
+  <script src="/session-status.js?v=1" defer></script>
   <script type="module" src="/players.js?v=fieldstation"></script>
 
   <link rel="stylesheet" href="/lg3.css?v=5">
@@ -179,6 +180,7 @@
     </div></header>
     <main id="main" tabindex="-1">
       <div class="player-content">
+        <div id="session-alert" class="station-notice session-alert" role="alert" hidden><div><h2>Microsoft sign-in needs attention</h2><ul id="session-alert-list"></ul></div></div>
         <ul id="player-detected" class="player-detected" aria-label="Player detections" hidden></ul>
         <p id="player-detected-announcement" class="visually-hidden" role="status"></p>
         <section id="players-page" aria-label="Players">
@@ -310,6 +312,7 @@
           <section class="player-panel account-panel"><header><h2>Minecraft sign-in</h2><span id="account-status" class="status"></span></header>
             <dl class="account-facts"><div><dt>Default account</dt><dd id="default-account">None</dd></div><div><dt>Saved accounts</dt><dd id="saved-accounts">0</dd></div></dl>
             <p id="account-message" class="muted"></p><div id="account-device" hidden><code id="device-code" class="device-code"></code><a id="device-link" href="https://www.microsoft.com/link" target="_blank" rel="noopener noreferrer">Open Microsoft sign-in</a></div>
+            <dl class="account-facts" id="session-checks" aria-label="Automatic session checks"></dl>
             <div class="actions account-selection"><label class="account-picker" for="microsoft-account">Saved account <select id="microsoft-account"></select></label><button id="microsoft-select" type="button">Switch account</button></div>
             <div class="actions"><button id="microsoft-login" type="button" class="primary">Add Microsoft account</button><button id="microsoft-refresh" type="button">Refresh session</button></div>
             <div class="actions"><button type="button" class="quiet" id="logout">Sign out of dashboard</button></div>

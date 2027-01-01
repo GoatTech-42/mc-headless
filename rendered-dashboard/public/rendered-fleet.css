@@ -83,3 +83,7 @@
 .fleet-join-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
 .fleet-meta .fleet-join-row[hidden] { display: none; }
 .fleet-join-row input { width: 16px; height: 16px; margin: 0; }
+
+/* automatic Microsoft session checks */
+.session-alert[hidden] { display: none; }
+.session-alert ul { margin: .35rem 0 0; padding-left: 1.1rem; }
