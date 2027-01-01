@@ -306,6 +306,8 @@ export async function createDashboard({ config: settings, dataDir, credential, c
       controlAvailable: ready, inWorld: ready && state === 'Running' ? slot.inWorld === true : null,
       cameraReady: ready && slot.cameraReady === true, afk: ready && slot.afk ? slot.afk : undefined,
       primary: slot.primary === true,
+      ...(typeof slot.serverAddress === 'string' ? { connection: { address: slot.serverAddress, mode: slot.startMode === 'idle' ? 'idle' : 'script',
+        canChooseMode: true, canEditAddress: true, scriptAvailable: slot.customServer !== true, joinAfk: slot.joinAfk === true } } : {}),
       autoAfk: slot.autoAfk !== false, proxy: slot.proxy ?? null, memoryMiB: Number.isFinite(slot.memoryMiB) ? slot.memoryMiB : null,
       memoryMaxMiB: Number.isFinite(slot.memoryMaxMiB) ? slot.memoryMaxMiB : null,
     };
@@ -620,11 +622,11 @@ export async function createDashboard({ config: settings, dataDir, credential, c
           const slotId = fleetSlotId(input.client);
           const chatPayload = Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'client'));
           if (!slotId) throw problem(404, 'Fleet client not found.');
-          if (!chatInput(chatPayload)) throw problem(400, 'Enter a plain chat message, not a slash command.');
+          if (!chatInput(chatPayload)) throw problem(400, 'Enter a chat message or a command.');
           return json(response, 200, await fleet.chat(slotId, chatPayload).catch(() => ({ result: 'unknown' })));
         }
         if (!cosmos || !hasRendered || typeof renderedDriver.chat!=='function') throw problem(404,'Private chat is unavailable.');
-        if (!chatInput(input)) throw problem(400,'Enter a plain chat message, not a slash command.');
+        if (!chatInput(input)) throw problem(400,'Enter a chat message or a command.');
         return json(response,200,await renderedDriver.chat(input).catch(()=>({result:'unknown'})));
       }
       case '/api/fleet/login': {
@@ -639,6 +641,20 @@ export async function createDashboard({ config: settings, dataDir, credential, c
         const slotId = fleetSlotId(input.clientId);
         if (!slotId) throw problem(404, 'Fleet client not found.');
         return json(response, 200, await fleet.remove(slotId).catch(error => { throw problem(409, error.message); }));
+      }
+      case '/api/fleet/server': {
+        if (!fleet) throw problem(404, 'Fleet management is not enabled.');
+        const slotId = fleetSlotId(input.clientId);
+        if (!slotId) throw problem(404, 'Fleet client not found.');
+        if (input.address !== null && (typeof input.address !== 'string' || input.address.length > 260)) throw problem(400, 'Enter a server address.');
+        return json(response, 200, await fleet.server(slotId, input.address).catch(error => { throw problem(409, error.message); }));
+      }
+      case '/api/fleet/join-afk': {
+        if (!fleet) throw problem(404, 'Fleet management is not enabled.');
+        const slotId = fleetSlotId(input.clientId);
+        if (!slotId) throw problem(404, 'Fleet client not found.');
+        if (typeof input.enabled !== 'boolean') throw problem(400, 'Choose on or off.');
+        return json(response, 200, await fleet.joinAfk(slotId, input.enabled).catch(error => { throw problem(409, error.message); }));
       }
       case '/api/fleet/proxy': {
         if (!fleet) throw problem(404, 'Fleet management is not enabled.');

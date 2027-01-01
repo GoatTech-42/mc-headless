@@ -46,6 +46,8 @@ export function createFleetClient(socketPath) {
     loginStatus: () => call(socketPath, 'GET', '/v1/fleet/login'),
     loginCancel: () => call(socketPath, 'POST', '/v1/fleet/login', { action: 'cancel' }),
     remove: slot => call(socketPath, 'POST', '/v1/fleet/remove', { slot }),
+    server: (slot, address) => call(socketPath, 'POST', '/v1/fleet/server', { slot, address }),
+    joinAfk: (slot, enabled) => call(socketPath, 'POST', '/v1/fleet/join-afk', { slot, enabled }),
     proxy: (slot, value) => call(socketPath, 'POST', '/v1/fleet/proxy', { slot, proxy: value }),
   };
 }

@@ -63,3 +63,23 @@
   .fleet-cards { grid-template-columns: 1fr; }
   .fleet-head-right { width: 100%; justify-content: space-between; }
 }
+
+.fleet-server-row { grid-column: 1 / -1; }
+.fleet-meta .fleet-server-row[hidden], .fleet-server-error[hidden] { display: none; }
+.fleet-server-dialog {
+  box-sizing: border-box; width: min(430px, calc(100% - 28px)); max-height: calc(100% - 28px);
+  padding: 23px; border: 1px solid var(--line-strong, #3b3e46); border-radius: 10px;
+  background: var(--surface, #1c1d21); color: var(--text, #eff0f2);
+}
+.fleet-server-dialog::backdrop { background: #000a; }
+.fleet-server-dialog h3 { margin: 0 0 6px; font-size: 19px; }
+.fleet-server-note { margin: 0 0 15px; color: var(--muted, #a4a7af); font-size: 12px; line-height: 1.5; }
+.fleet-server-dialog label { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 600; }
+.fleet-server-dialog input { box-sizing: border-box; width: 100%; margin: 0 0 7px; min-height: 42px; font-size: 16px; }
+.fleet-server-error { color: var(--error, #f59691); font-size: 12px; }
+.fleet-server-buttons { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
+.fleet-server-buttons button { min-height: 38px; }
+
+.fleet-join-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
+.fleet-meta .fleet-join-row[hidden] { display: none; }
+.fleet-join-row input { width: 16px; height: 16px; margin: 0; }

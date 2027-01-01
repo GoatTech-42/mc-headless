@@ -367,8 +367,8 @@
     {
       "id": "dashboard-private-chat",
       "file": "hmc-fieldstation-chat-0.1.0.jar",
-      "size": 8525,
-      "sha256": "38c4c8186c5a814bfcd32177a2faa6f925b9b75253c348b1ad42847884fb4248",
+      "size": 9131,
+      "sha256": "e8bc39418a37363a8ecb06f700a324847ec2186244831c38afeb8683c8297b92",
       "placement": "jars",
       "fabric": {
         "id": "hmc_fieldstation_chat",

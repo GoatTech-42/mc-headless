@@ -67,7 +67,6 @@ function createRenderedChat({ request }) {
   form.addEventListener('submit',async event=>{
     event.preventDefault();const text=input.value.trim();
     if (!session || !text || pending || text===uncertain) return;
-    if (text.startsWith('/')) {status.textContent='This box sends chat messages only, not commands.';return;}
     const current=version;pending=true;locks();status.textContent='Submitting to Minecraft…';
     try {
       const result=await request('/api/rendered-chat',{text,session,id:crypto.randomUUID(),client:shownClient});

@@ -73,7 +73,7 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
   const c=validateRenderedConfig(settings);
   return {
     legacyRunning,
-    async start({onLine}) {
+    async start({onLine,server}) {
       if(await legacyRunning())throw new Error('The legacy client is active.');
       const lease=await tryAcquireGameSession(c.sessionLock,'rendered');
       if(!lease)throw new Error('The account session is locked.');
@@ -131,7 +131,7 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
         const home=join(c.stateDir,'home'); const data=join(home,'data'); const gameDir=join(home,'mc');
         const argv=[`-Duser.home=${home}`,`-Dhmc.files.location=${data}`,`-Dhmc.files.mc=${gameDir}`,
           '-Dhmc.files.mc-detect=false','-Dhmc.jline.enabled=false','-Dhmc.log.file=false','-Dhmc.java.download=false','-Dhmc.updater.enabled=false',
-          `-Dhmc.java.versions=${dirname(dirname(c.java))}`,'-Dhmc.account.refresh.interval=72000','launch','--target','profile',`--server=${c.server}`,c.profile];
+          `-Dhmc.java.versions=${dirname(dirname(c.java))}`,'-Dhmc.account.refresh.interval=72000','launch','--target','profile',`--server=${server??c.server}`,c.profile];
         game=childGroup(c.launcher,argv,{cwd:c.stateDir,env:{...env,...(c.chatEnabled===true?{MCH_PRIVATE_CHAT_SOCKET:chatPath}:{}),HOME:home,USERPROFILE:home,
           APPDATA:join(home,'config'),LOCALAPPDATA:data,XDG_CONFIG_HOME:join(home,'config'),XDG_DATA_HOME:data,
           XDG_STATE_HOME:join(home,'state'),XDG_CACHE_HOME:join(home,'cache'),TEMP:join(home,'temp'),TMP:join(home,'temp'),TMPDIR:join(home,'temp'),
@@ -139,12 +139,11 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
           ...(c.proxy?{LD_PRELOAD:c.proxyShim,MCH_PROXY_MODE:c.proxy.mode,MCH_PROXY_HOST:c.proxy.host,MCH_PROXY_PORT:String(c.proxy.port),
             MCH_PROXY_USER:c.proxy.username??'',MCH_PROXY_PASS:c.proxy.password??''}:{}),
           // Low-heap AFK profile: Serial GC avoids G1 region and worker overhead on a small heap.
-          _JAVA_OPTIONS:`-Xms64M -Xmx352M -Xmn24M -Xss512k -XX:+UseSerialGC -XX:MaxMetaspaceSize=144M -XX:ReservedCodeCacheSize=32M -XX:MaxDirectMemorySize=64M -XX:ActiveProcessorCount=1 -XX:CICompilerCount=1 -XX:TieredStopAtLevel=1 -Dlog4j.configurationFile=${c.logConfig} -Dlog4j2.configurationFile=${c.logConfig} -Dmch.render.log.dir=${dirname(c.gameLog)}`}});
+          _JAVA_OPTIONS:`-Xms64M -Xmx${c.heapMaxMiB??352}M -Xmn24M -Xss512k -XX:+UseSerialGC -XX:MaxMetaspaceSize=144M -XX:ReservedCodeCacheSize=32M -XX:MaxDirectMemorySize=64M -XX:ActiveProcessorCount=1 -XX:CICompilerCount=1 -XX:TieredStopAtLevel=1 ${c.drawEvery?`-Dmch.render.drawEvery=${c.drawEvery} `:''}${c.packetLog?`-Dmch.probe.packets=${c.packetLog} `:''}-Dlog4j.configurationFile=${c.logConfig} -Dlog4j2.configurationFile=${c.logConfig} -Dmch.render.log.dir=${dirname(c.gameLog)}`}});
         observeLines(game.child.stdout,onLine);game.child.stderr.resume();
         camera=childGroup('/usr/bin/python3',[c.cameraWorker,'--display',String(c.display),'--xauthority',c.externalDisplay?c.displayAuth:auth,'--log',c.gameLog,'--output',c.cameraDir],{env});
         camera.child.stdout.resume();camera.child.stderr.resume();
-        const key=async (down)=>{
-          if(down) {
+        const focusGame=async ()=>{
             const {stdout}=await run('/usr/bin/xdotool',['search','--onlyvisible','--name','^Minecraft'],{env,timeout:300,maxBuffer:512});
             const ids=stdout.trim().split('\n');if(ids.length!==1 || !/^\d+$/.test(ids[0]))return false;
             await run('/usr/bin/xdotool',['windowmove',ids[0],'0','0'],{env,timeout:300,maxBuffer:512});
@@ -152,7 +151,10 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
             await run('/usr/bin/xdotool',['windowfocus','--sync',ids[0]],{env,timeout:400,maxBuffer:512});
             const focused=(await run('/usr/bin/xdotool',['getwindowfocus'],{env,timeout:300,maxBuffer:512})).stdout.trim();
             if(focused!==ids[0])return false;
-          }
+          return true;
+        };
+        const key=async (down)=>{
+          if(down && !await focusGame())return false;
           await run('/usr/bin/xdotool',[down?'keydown':'keyup','k'],{env,timeout:300,maxBuffer:512});
           return true;
         };
@@ -160,7 +162,14 @@ export function createRenderedLinuxDriver(settings, { legacyRunning }) {
           await closeEverything();
           return {disposition:result.signal==='SIGSEGV'?'segmentation-fault':'unknown'};
         });
-        return {exit,stop:closeEverything,chat:c.chatEnabled===true?request=>talkToChat(chatPath,request):undefined,armAttack:()=>key(true),releaseAttack:()=>key(false)};
+        const xkeys=args=>run('/usr/bin/xdotool',args,{env,timeout:1500,maxBuffer:512});
+        // '/' opens the command line; the engine confirms the screen before typing.
+        const openCommand=async()=>{if(!await focusGame())return false;await xkeys(['key','slash']);return true;};
+        const typeCommand=async text=>{
+          if(!/^[a-z]{1,16}$/.test(text))return false;
+          await xkeys(['type','--delay','40',text]);await xkeys(['key','Return']);return true;
+        };
+        return {openCommand,typeCommand,exit,stop:closeEverything,chat:c.chatEnabled===true?request=>talkToChat(chatPath,request):undefined,armAttack:()=>key(true),releaseAttack:()=>key(false)};
       } catch(error) { await closeEverything().catch(()=>{}); throw error; }
     },
   };

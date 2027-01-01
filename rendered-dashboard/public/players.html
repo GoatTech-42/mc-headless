@@ -1,24 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-glass-preset="ios27" data-glass-tone="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content=" width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090909">
+  <meta name="theme-color" content="#06080f">
   <title>Players · Fieldstation</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/players.css">
   <link rel="stylesheet" href="/fieldstation.css">
   <link rel="stylesheet" href="/rendered-station.css?v=fieldstation-details">
   <link rel="stylesheet" href="/entity-radar.css">
+  <script src="/glass.js?v=1" defer></script>
   <script src="/controller.js" defer></script>
   <script src="/inventory.js?v=fieldstation-details" defer></script>
   <script src="/widgets.js?v=fieldstation" defer></script>
   <link rel="stylesheet" href="/rendered-chat.css?v=2">
   <link rel="stylesheet" href="/rendered-fleet.css?v=1">
+  <link rel="stylesheet" href="/glass.css?v=1">
   <script src="/rendered-chat.js?v=2" defer></script>
   <script src="/rendered-fleet.js?v=1" defer></script>
   <script src="/rendered-station.js?v=fieldstation" defer></script>
   <script type="module" src="/players.js?v=fieldstation"></script>
+
+  <link rel="stylesheet" href="/lg3.css?v=5">
+  <script type="module" src="/lg3.js?v=5"></script>
 </head>
 <body class="player-app fieldstation">
   <svg class="station-icon-library" aria-hidden="true" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
@@ -230,7 +235,7 @@
               <form id="private-chat-form" class="private-chat-form">
                 <label for="private-chat-input">Chat message</label>
                 <div class="private-chat-compose"><input id="private-chat-input" type="text" maxlength="256" autocomplete="off" aria-describedby="private-chat-hint" placeholder="Write a message" disabled><button id="private-chat-send" class="primary" type="submit" disabled>Send</button></div>
-                <p id="private-chat-hint" class="muted">Sent to the current server as your bot. Slash commands are off.</p>
+                <p id="private-chat-hint" class="muted">Sent to the current server as your bot. Start with / to run a command.</p>
                 <p id="private-chat-status" class="private-chat-status muted" role="status"></p>
               </form>
             </section>

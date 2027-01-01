@@ -3,7 +3,7 @@
 function createRenderedFleet() {
   const formatMiB = value => value == null ? '—' : value >= 1024 ? `${(value / 1024).toFixed(1)} GB` : `${Math.round(value)} MB`;
   const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  let panel, cards, hostText, loginPanel, loginBody, lastState, lastHelpers, loginPoll, telemetryPoll, cardMap = new Map(), images = new Map(), loginTimer;
+  let panel, cards, hostText, loginPanel, loginBody, serverDialog, lastState, lastHelpers, loginPoll, telemetryPoll, cardMap = new Map(), images = new Map(), loginTimer;
   let codeCountdown, codeDeadline, browserDeadline;
 
   function ensurePanel() {
@@ -23,12 +23,28 @@ function createRenderedFleet() {
         </div>
       </header>
       <div id="fleet-cards" class="fleet-cards"></div>
-      <div id="fleet-login" class="fleet-login" hidden></div>`;
+      <div id="fleet-login" class="fleet-login" hidden></div>
+      <dialog id="fleet-server-dialog" class="fleet-server-dialog" aria-labelledby="fleet-server-title">
+        <form id="fleet-server-form">
+          <h3 id="fleet-server-title">Server address</h3>
+          <p id="fleet-server-account" class="fleet-server-note"></p>
+          <label for="fleet-server-address">Minecraft Java server</label>
+          <input id="fleet-server-address" name="server" type="text" maxlength="260" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" aria-describedby="fleet-server-hint fleet-server-status" required>
+          <p id="fleet-server-hint" class="fleet-server-note">Use a hostname or IPv4 address. Add :port only if your server uses a different port. Saving does not connect.</p>
+          <p id="fleet-server-status" class="fleet-server-error" role="alert" hidden></p>
+          <div class="fleet-server-buttons">
+            <button id="fleet-server-default" type="button" class="quiet">Use DonutSMP</button>
+            <button id="fleet-server-cancel" type="button" class="quiet">Cancel</button>
+            <button type="submit">Save server</button>
+          </div>
+        </form>
+      </dialog>`;
     grid.parentNode.insertBefore(panel, grid);
     cards = panel.querySelector('#fleet-cards');
     hostText = panel.querySelector('#fleet-memory-text');
     loginPanel = panel.querySelector('#fleet-login');
     loginBody = loginPanel;
+    serverDialog = panel.querySelector('#fleet-server-dialog');
     panel.querySelector('#fleet-add').addEventListener('click', () => void startLogin());
     return panel;
   }
@@ -51,6 +67,8 @@ function createRenderedFleet() {
         <div><span>AFK</span><strong class="fleet-afk"></strong></div>
         <div><span>Balance</span><strong class="fleet-balance">—</strong></div>
         <div><span>Memory</span><strong class="fleet-ram">—</strong></div>
+        <div class="fleet-server-row" hidden><span>Server</span><strong class="fleet-server-address"></strong></div>
+        <label class="fleet-join-row" hidden><input type="checkbox" class="fleet-join-afk"> Send /afk on join</label>
         <div class="fleet-proxy-row"><span>Proxy</span><strong class="fleet-proxy">Direct</strong></div>
       </div>
       <div class="fleet-rambar"><i></i></div>
@@ -92,6 +110,47 @@ function createRenderedFleet() {
     alert.hidden = !label;
   }
 
+  function openServerDialog(client, helpers, opener) {
+    if (serverDialog.open || !client.connection?.canEditAddress || !['Stopped', 'Error'].includes(client.status)) return;
+    const form = serverDialog.querySelector('#fleet-server-form');
+    const field = serverDialog.querySelector('#fleet-server-address');
+    const status = serverDialog.querySelector('#fleet-server-status');
+    const reset = serverDialog.querySelector('#fleet-server-default');
+    const cancel = serverDialog.querySelector('#fleet-server-cancel');
+    const save = form.querySelector('[type="submit"]');
+    serverDialog.querySelector('#fleet-server-account').textContent = `For ${client.account || client.name || client.id}`;
+    field.value = client.connection.address || '';
+    field.placeholder = 'play.your-server.com:25565';
+    status.textContent = '';
+    status.hidden = true;
+    let pending = false;
+    const persist = async address => {
+      if (pending) return;
+      pending = true;
+      for (const node of [field, reset, cancel, save]) node.disabled = true;
+      status.hidden = true;
+      try {
+        await helpers.request('/api/fleet/server', { clientId: client.id, address });
+        serverDialog.close();
+        await helpers.refresh();
+      } catch (error) {
+        status.textContent = error.message || 'Could not save the server address.';
+        status.hidden = false;
+      } finally {
+        pending = false;
+        for (const node of [field, reset, cancel, save]) node.disabled = false;
+      }
+    };
+    form.onsubmit = event => { event.preventDefault(); void persist(field.value.trim()); };
+    reset.onclick = () => void persist(null);
+    cancel.onclick = () => serverDialog.close();
+    serverDialog.oncancel = event => { if (pending) event.preventDefault(); };
+    serverDialog.onclose = () => (opener.isConnected ? opener : cardMap.get(client.id)?.querySelector('.fleet-select'))?.focus();
+    serverDialog.showModal();
+    field.focus();
+    field.select();
+  }
+
   function paintCard(client, helpers) {
     const card = cardFor(client);
     card.hidden = false;
@@ -103,12 +162,31 @@ function createRenderedFleet() {
     state.textContent = client.status;
     state.dataset.status = client.status;
     card.querySelector('.fleet-account').textContent = client.account || client.username || client.profile || '—';
-    card.querySelector('.fleet-afk').textContent = flowLabel(client);
+    const connection = client.connection;
+    const joinRow = card.querySelector('.fleet-join-row');
+    const joinBox = joinRow.querySelector('input');
+    joinRow.hidden = !connection;
+    joinRow.title = 'Applies from the next time this account joins.';
+    joinBox.checked = connection?.joinAfk === true;
+    joinBox.disabled = helpers.preview || helpers.offline;
+    joinBox.onchange = async () => {
+      joinBox.disabled = true;
+      try { await helpers.request('/api/fleet/join-afk', { clientId: client.id, enabled: joinBox.checked }); await helpers.refresh(); }
+      catch (error) { joinBox.checked = !joinBox.checked; joinRow.title = error.message; }
+      finally { joinBox.disabled = false; }
+    };
+    const serverRow = card.querySelector('.fleet-server-row');
+    const serverAddress = serverRow.querySelector('strong');
+    serverRow.hidden = !connection?.address;
+    serverAddress.textContent = connection?.address || '';
+    serverAddress.title = connection?.address || '';
+    card.querySelector('.fleet-afk').textContent = client.inWorld && connection?.mode === 'idle' ? 'Idle · no script' : flowLabel(client);
     paintAxeAlert(card, client, helpers.offline);
     const balance = card._telemetry?.donutBalance;
     const history = Array.isArray(balance?.history) ? balance.history : [];
     const latest = history.reduce((newest, sample) => !newest || (sample?.time ?? 0) > (newest.time ?? 0) ? sample : newest, null) ?? balance;
-    if (latest?.amount) card.querySelector('.fleet-balance').textContent = latest.amount;
+    if (connection && !connection.scriptAvailable) card.querySelector('.fleet-balance').textContent = '—';
+    else if (latest?.amount) card.querySelector('.fleet-balance').textContent = latest.amount;
     card.querySelector('.fleet-ram').textContent = `${formatMiB(client.memoryMiB)} / ${formatMiB(client.memoryMaxMiB)}`;
     const proxyText = card.querySelector('.fleet-proxy');
     proxyText.textContent = client.proxy?.label || 'Direct';
@@ -150,12 +228,33 @@ function createRenderedFleet() {
       el.disabled = helpers.preview || helpers.offline || !client.controlAvailable && action === 'rendered-afk-stop';
       el.addEventListener('click', async () => {
         el.disabled = true;
-        try { await helpers.request(action === 'stop' ? '/api/client' : '/api/client-input', { id: client.id, action }); await helpers.refresh(); }
+        try { await helpers.request(['stop', 'start'].includes(action) ? '/api/client' : '/api/client-input', { id: client.id, action }); await helpers.refresh(); }
         catch (error) { el.title = error.message; el.disabled = false; }
       });
       actions.append(el); return el;
     };
-    if (client.afk?.active) {
+    if (connection?.canChooseMode) {
+      if (client.status === 'Waiting' || client.status === 'Starting' || client.status === 'Stopping') {
+        const busy = document.createElement('button'); busy.type = 'button'; busy.disabled = true;
+        busy.textContent = client.status === 'Waiting' ? 'Queued for RAM' : `${client.status}…`;
+        actions.append(busy);
+      } else if (client.status === 'Running') {
+        if (client.afk?.active) button('Stop script', 'rendered-afk-stop', 'fleet-btn-stop');
+        else if (connection.scriptAvailable && client.inWorld) button('Start script', 'rendered-start-afk', 'fleet-btn-start');
+        button('Disconnect', 'stop', 'quiet');
+      } else {
+        button('Start idle', 'start', 'fleet-btn-start');
+        if (connection.scriptAvailable) button('Start + script', 'rendered-start-afk');
+      }
+      if (connection.canEditAddress) {
+        const edit = document.createElement('button');
+        edit.type = 'button'; edit.className = 'quiet'; edit.textContent = 'Change server';
+        edit.disabled = helpers.preview || helpers.offline || !['Stopped', 'Error'].includes(client.status);
+        edit.title = !['Stopped', 'Error'].includes(client.status) ? 'Disconnect before changing the server.' : '';
+        edit.onclick = () => openServerDialog(client, helpers, edit);
+        actions.append(edit);
+      }
+    } else if (client.afk?.active) {
       button('Stop AFK', 'rendered-afk-stop', 'fleet-btn-stop');
       button('Refresh arm', 'rendered-afk-start', 'quiet');
     } else if (client.status === 'Waiting') {
@@ -177,7 +276,7 @@ function createRenderedFleet() {
       const message = client.proxy
         ? `Current: ${current}${client.proxy.hasPassword ? ' (password saved; re-enter full URL to keep auth)' : ''}\nEnter the full proxy URL (socks5://, socks5h:// or http://), or leave blank to remove it:`
         : 'Enter a proxy URL (socks5://, socks5h:// or http://host:port, optional user:pass@):';
-      const value = prompt(message, client.proxy?.hasPassword ? '' : current);
+      const value = await window.appleDialog({ title: 'Proxy', message, value: client.proxy?.hasPassword ? '' : current });
       if (value === null) return;
       proxyBtn.disabled = true;
       try {
@@ -186,14 +285,14 @@ function createRenderedFleet() {
       } catch (error) {
         proxyBtn.disabled = false;
         proxyBtn.title = error.message;
-        alert(error.message);
+        void window.appleDialog({ title: 'Proxy not saved', message: error.message, cancel: '' });
       }
     };
     actions.append(proxyBtn);
     const remove = card.querySelector('.fleet-remove');
     remove.hidden = client.primary === true || client.id === 'rendered-primary' || client.id === 'rendered-x3xa' || helpers.preview;
     remove.onclick = async () => {
-      if (!confirm(`Remove ${client.account || client.name} from the fleet and stop its AFK session?`)) return;
+      if (!await window.appleDialog({ title: 'Remove account?', message: `Remove ${client.account || client.name} from the fleet and stop its AFK session?`, ok: 'Remove', destructive: true })) return;
       remove.disabled = true;
       try { await helpers.request('/api/fleet/remove', { clientId: client.id }); card.remove(); cardMap.delete(client.id); await helpers.refresh(); }
       catch (error) { remove.disabled = false; remove.title = error.message; }
@@ -285,7 +384,7 @@ function createRenderedFleet() {
         <p class="fleet-login-msg">${escapeHtml(view.message || (busy ? 'Waiting for Microsoft device sign-in…' : ''))}</p>
         ${code}${link}
         ${countdown ? '<p class="fleet-login-hint">Fieldstation wait time: <strong id="fleet-code-countdown" role="timer"></strong>. Microsoft may expire the code sooner.</p>' : ''}
-        ${view.state === 'waiting' ? '<p class="fleet-login-hint">Open the link, enter the code, and approve with the Microsoft account you want farming. The dashboard creates and starts its slot automatically.</p>' : ''}
+        ${view.state === 'waiting' ? '<p class="fleet-login-hint">Open the link, enter the code, and approve with the Microsoft account you want farming. The dashboard creates its slot, then you choose how to start it.</p>' : ''}
         ${view.state === 'error' ? `<p class="fleet-login-error">${escapeHtml(view.message || 'Sign-in failed.')}</p>` : ''}
       </div>`;
     paintCodeCountdown(view);

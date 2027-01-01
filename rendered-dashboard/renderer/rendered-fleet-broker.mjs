@@ -5,6 +5,7 @@ import { chmod, cp, lstat, mkdir, readFile, readdir, rename, rm, symlink, unlink
 import { dirname, isAbsolute, join, normalize } from 'node:path';
 import { spawn } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
+import { parsePublicServerAddress } from './rendered-connection-choice.mjs';
 import { parseProxyUrl, proxyView, validateProxy } from './rendered-proxy.mjs';
 import { DEFAULT_MEMORY_HEADROOM_MIB, admitSlot } from './rendered-fleet-memory.mjs';
 
@@ -105,6 +106,9 @@ if (config.javaSha256 && (await digest(config.java)).toLowerCase() !== String(co
 
 const slots = [];
 let primaryAutoAfk = true;
+let primaryStartMode = 'script';
+let primaryServerAddress;
+let primaryJoinAfk = false;
 let shuttingDown = false;
 let login = { state: 'idle', code: null, link: null, username: null, message: '', slot: null };
 let loginChild;
@@ -117,7 +121,7 @@ function primarySlot() {
   const p = config.primary;
   return {
     id: p.username.toLowerCase(), name: p.username, username: p.username, profile: config.templateProfileName,
-    primary: true, autoAfk: primaryAutoAfk, display: p.display, socket: p.socket, stateDir: p.stateDir,
+    primary: true, autoAfk: primaryAutoAfk, startMode: primaryStartMode, serverAddress: primaryServerAddress, joinAfk: primaryJoinAfk, display: p.display, socket: p.socket, stateDir: p.stateDir,
     memoryMaxMiB: config.primaryMemoryMaxMiB, createdAt: 0,
   };
 }
@@ -150,12 +154,20 @@ async function loadRegistry() {
   try {
     const raw = JSON.parse(await readFile(registryFile, 'utf8'));
     if (typeof raw.primaryAutoAfk === 'boolean') primaryAutoAfk = raw.primaryAutoAfk;
+    primaryJoinAfk = raw.primaryJoinAfk === true;
+    if (raw.primaryStartMode === 'idle') primaryStartMode = 'idle';
+    primaryServerAddress = parsePublicServerAddress(raw.primaryServerAddress)?.address;
+    if (primaryServerAddress) primaryStartMode = 'idle';
     if (!Array.isArray(raw.slots)) throw new Error('registry has no slots');
     for (const item of raw.slots) {
       if (SLOT_ID.test(item?.id) && USERNAME.test(item?.username ?? '') && item.id === item.username.toLowerCase() && Number.isInteger(item?.display)) {
         const proxy = item.proxy === undefined ? undefined : validateProxy(item.proxy);
         if (item.proxy !== undefined && !proxy) console.warn(`Fleet slot ${item.id} proxy settings were ignored.`);
-        slots.push({ id: item.id, name: item.name || item.username, username: item.username, profile: config.templateProfileName, autoAfk: item.autoAfk !== false, createdAt: item.createdAt || Date.now(), display: item.display, ...(proxy ? { proxy } : {}) });
+        // A saved custom address that no longer validates must not fall back to the default.
+        const custom = item.serverAddress !== undefined;
+        const serverAddress = parsePublicServerAddress(item.serverAddress)?.address;
+        if (custom && !serverAddress) console.warn(`Fleet slot ${item.id} has an invalid server address; it will stay off.`);
+        slots.push({ joinAfk: item.joinAfk === true, startMode: custom || item.startMode === 'idle' ? 'idle' : 'script', ...(custom ? { serverAddress: serverAddress ?? item.serverAddress } : {}), id: item.id, name: item.name || item.username, username: item.username, profile: config.templateProfileName, autoAfk: item.autoAfk !== false && (!custom || Boolean(serverAddress)), createdAt: item.createdAt || Date.now(), display: item.display, ...(proxy ? { proxy } : {}) });
       }
     }
     // Repair duplicate or reserved displays before new slots are allocated.
@@ -173,7 +185,10 @@ async function saveRegistry() {
   const temporary = `${registryFile}-${randomUUID()}.json`;
   const saved = {
     primaryAutoAfk,
-    slots: slots.map(({ id, name, username, profile, autoAfk, createdAt, display, proxy }) => ({ id, name, username, profile, autoAfk, createdAt, display, ...(proxy ? { proxy } : {}) })),
+    primaryStartMode,
+    primaryJoinAfk,
+    ...(primaryServerAddress ? { primaryServerAddress } : {}),
+    slots: slots.map(({ id, name, username, profile, autoAfk, startMode, serverAddress, joinAfk, createdAt, display, proxy }) => ({ id, name, username, profile, autoAfk, startMode, joinAfk: joinAfk === true, ...(serverAddress ? { serverAddress } : {}), createdAt, display, ...(proxy ? { proxy } : {}) })),
   };
   await writeFile(temporary, JSON.stringify(saved, null, 2), { mode: 0o600 });
   await rename(temporary, registryFile);
@@ -281,7 +296,7 @@ async function createSlot(username, sourceData) {
   const usedDisplays = new Set(allSlots().map(item => item.display));
   let display = config.displayBase;
   while (usedDisplays.has(display)) display++;
-  const slot = { id, name: username, username, profile: config.templateProfileName, autoAfk: true, createdAt: Date.now(), display };
+  const slot = { id, name: username, username, profile: config.templateProfileName, autoAfk: false, startMode: 'script', createdAt: Date.now(), display };
   const paths = slotPaths(slot);
   await prepareSlotFiles(slot, sourceData);
   await selectAccount(slot);
@@ -453,6 +468,7 @@ async function fleetStatus() {
       cameraReady: ready && view?.cameraReady === true,
       afk: ready && view?.afk ? view.afk : undefined,
       autoAfk: slot.autoAfk !== false,
+      startMode: slot.startMode, serverAddress: slot.serverAddress ?? config.server, customServer: Boolean(slot.serverAddress), joinAfk: slot.joinAfk === true,
       proxy: proxyView(slot.proxy),
       memoryMiB: await slotMemoryMiB(slot), memoryMaxMiB: slot.primary ? config.primaryMemoryMaxMiB : config.slotMemoryMaxMiB,
       processAlive: slot.primary ? ready : Boolean(slot.proc && slot.proc.exitCode === null),
@@ -474,18 +490,23 @@ async function autoAfkSweep() {
     const view = await slotStatus(slot);
     if (!view) continue;
     const afk = view.afk;
+    const idle = slot.startMode === 'idle';
     if (view.status === 'Running' && view.inWorld === true) {
+      if (idle) continue;
       if (afk?.active === true) { slot.lastAfkTry = 0; continue; }
       if (afk?.flow === 'waiting-for-world-and-target') continue;
       if (now - (slot.lastAfkTry || 0) < 30_000) continue;
       slot.lastAfkTry = now;
       try { await unixJson(slotSocket(slot), '/v1/session', { method: 'POST', payload: { action: 'start-afk' }, timeout: 9000 }); }
       catch (error) { console.warn(`Fleet auto-AFK for ${slot.id} failed: ${error.message}`); }
-    } else if (['Stopped', 'Error'].includes(view.status)) {
+    } else if (view.status === 'Stopped' && Date.now() - slot.createdAt < 600000) { // first start of a new client only; crash and disconnect restarts belong to mch-afk-reconnect
       if (now - (slot.lastStartTry || 0) < 20_000) continue;
-      if (afk?.flow === 'waiting-for-world-and-target') continue;
+      if (!idle && afk?.flow === 'waiting-for-world-and-target') continue;
+      // Re-read intent: the owner may have stopped or changed this slot while status was in flight.
+      const live = slotForId(slot.id);
+      if (!live || live.autoAfk === false) continue;
       slot.lastStartTry = now;
-      try { await unixJson(slotSocket(slot), '/v1/session', { method: 'POST', payload: { action: 'start-afk' }, timeout: 9000 }); }
+      try { await unixJson(slotSocket(slot), '/v1/session', { method: 'POST', payload: startPayload(live, live.startMode === 'idle' ? 'start' : 'start-afk'), timeout: 9000 }); }
       catch (error) { console.warn(`Fleet auto-start for ${slot.id} failed: ${error.message}`); }
     }
   }
@@ -549,10 +570,7 @@ async function beginLogin() {
           if (shuttingDown || login !== attempt || attempt.state !== 'provisioning') return;
           const existingSlot = slots.find(item => item.id === username.toLowerCase()) || (primarySlot().id === username.toLowerCase() ? primarySlot() : null);
           const slot = existingSlot ?? await createSlot(username, loginData);
-          if (existingSlot) {
-            if (slot.primary) primaryAutoAfk = true;
-            else { slot.autoAfk = true; await saveRegistry(); }
-          }
+          // Signing in never joins a server or changes an existing slot's choice.
           outcome = { state: 'idle', slot: slot.id, message: existingSlot ? `${username} already has a slot.` : `Added ${username}.` };
         } catch {
           outcome = { state: 'error', message: 'Sign-in succeeded, but Fieldstation could not finish creating the slot.' };
@@ -593,16 +611,55 @@ function loginView() {
     remainingMs: expiresAt === null ? null : Math.max(0, expiresAt - Date.now()) };
 }
 
+// Default-server launches keep the original one-key payload.
+const startPayload = (slot, action) => ({ action,
+  ...(action === 'start' && slot.serverAddress ? { server: slot.serverAddress } : {}),
+  ...(['start', 'start-afk'].includes(action) && slot.joinAfk ? { onJoinAfk: true } : {}) });
+
+function saveIntent(slot, intent) {
+  Object.assign(slot, intent);
+  if (slot.primary) {
+    if ('autoAfk' in intent) primaryAutoAfk = intent.autoAfk;
+    if ('startMode' in intent) primaryStartMode = intent.startMode;
+    if ('serverAddress' in intent) primaryServerAddress = intent.serverAddress;
+    if ('joinAfk' in intent) primaryJoinAfk = intent.joinAfk;
+  }
+  return saveRegistry();
+}
+
 async function runSlotAction(slot, action) {
-  await unixJson(slotSocket(slot), '/v1/session', { method: 'POST', payload: { action }, timeout: 9000 });
-  const previous = slot.autoAfk;
-  const next = ['start', 'start-afk', 'afk-start'].includes(action) ? true : ['stop', 'afk-stop'].includes(action) ? false : previous;
-  if (next !== previous) {
-    slot.autoAfk = next;
-    if (slot.primary) primaryAutoAfk = next;
-    await saveRegistry();
+  if (slot.serverAddress && ['start-afk', 'afk-start'].includes(action)) throw new Error('The AFK script only runs on DonutSMP.');
+  const before = { autoAfk: slot.autoAfk, startMode: slot.startMode };
+  const intent = {
+    start: { autoAfk: true, startMode: 'idle' },
+    'start-afk': { autoAfk: true, startMode: 'script' },
+    'afk-start': { autoAfk: true, startMode: 'script' },
+    'afk-stop': { startMode: 'idle' }, // stays connected, script off
+    stop: { autoAfk: false },
+  }[action];
+  // Saved first so the sweep never acts on the previous choice.
+  await saveIntent(slot, intent);
+  try { await unixJson(slotSocket(slot), '/v1/session', { method: 'POST', payload: startPayload(slot, action), timeout: 9000 }); }
+  catch (error) {
+    // A failed stop must still stay stopped.
+    if (action !== 'stop') await saveIntent(slot, before);
+    throw error;
   }
   return { ok: true, accepted: true };
+}
+
+async function setSlotServer(slot, raw) {
+  let address;
+  if (raw !== null) {
+    const parsed = parsePublicServerAddress(raw);
+    if (!parsed) throw new Error('Enter a public server hostname or IPv4 address, with an optional :port.');
+    if (parsed.address !== parsePublicServerAddress(config.server)?.address) address = parsed.address;
+  }
+  const view = await slotStatus(slot);
+  if (!['Stopped', 'Error'].includes(view?.status)) throw new Error('Disconnect this account before changing its server.');
+  // Saving never connects: the owner picks a start button afterwards.
+  await saveIntent(slot, { serverAddress: address, autoAfk: false, startMode: address ? 'idle' : slot.startMode });
+  return address ?? config.server;
 }
 
 const server = createServer(async (req, res) => {
@@ -645,6 +702,21 @@ const server = createServer(async (req, res) => {
       if (slot.primary) return reply(res, 409, { error: 'The primary slot cannot be removed.' });
       await removeSlot(slot);
       return reply(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && url.pathname === '/v1/fleet/server') {
+      const input = await tinyBody(req);
+      const slot = slotForId(input.slot);
+      if (!slot) return reply(res, 404, { error: 'Fleet slot not found.' });
+      if (input.address !== null && typeof input.address !== 'string') return reply(res, 400, { error: 'Enter a server address.' });
+      return reply(res, 200, { ok: true, address: await setSlotServer(slot, input.address) });
+    }
+    if (req.method === 'POST' && url.pathname === '/v1/fleet/join-afk') {
+      const input = await tinyBody(req);
+      const slot = slotForId(input.slot);
+      if (!slot) return reply(res, 404, { error: 'Fleet slot not found.' });
+      if (typeof input.enabled !== 'boolean') return reply(res, 400, { error: 'Choose on or off.' });
+      await saveIntent(slot, { joinAfk: input.enabled }); // applies from the next join
+      return reply(res, 200, { ok: true, enabled: input.enabled });
     }
     if (req.method === 'POST' && url.pathname === '/v1/fleet/proxy') {
       const input = await tinyBody(req);

@@ -2,11 +2,6 @@
   container: fs-radar / inline-size; position: relative; padding: 0;
   border: 1px solid #4c4c4c; border-radius: 2px; background: #101010;
 }
-.fs-radar::before, .fs-radar::after {
-  position: absolute; z-index: 1; width: 11px; height: 11px; content: ''; pointer-events: none;
-}
-.fs-radar::before { inset: -1px auto auto -1px; border-top: 1px solid #ddd; border-left: 1px solid #ddd; }
-.fs-radar::after { inset: auto -1px -1px auto; border-right: 1px solid #ddd; border-bottom: 1px solid #ddd; }
 .fieldstation .fs-radar > .fs-radar-heading { padding: 15px 18px 13px; align-items: end; flex-wrap: nowrap; min-height: 0; }
 .fs-radar .fs-radar-heading h3 { margin-top: 4px; font-size: clamp(24px, 6cqi, 30px); letter-spacing: -.04em; line-height: 1.1; }
 .fs-radar-label, .fs-radar-footer { font: 10px/1.4 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: #aaa; }

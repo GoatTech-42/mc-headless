@@ -15,6 +15,13 @@ if(!isAbsolute(location??'') || normalize(location)!==location)throw new Error('
 const settingStat=await lstat(location);
 if(!settingStat.isFile() || settingStat.isSymbolicLink() || settingStat.size>32768 || await realpath(location)!==location || (settingStat.mode&0o022))throw new Error('Renderer settings are not a secure regular file.');
 const config=JSON.parse(await readFile(location,'utf8'));
+// Optional per-client trim settings (the broker rewrites the settings file above, so they live beside the client state).
+try{
+  const t=JSON.parse(await readFile(`${config.stateDir}/trim.json`,'utf8'));
+  if(t.heapMaxMiB!==undefined){ if(!Number.isInteger(t.heapMaxMiB)||t.heapMaxMiB<256||t.heapMaxMiB>512)throw new Error('Trim heap must be 256 to 512 MiB.'); config.heapMaxMiB=t.heapMaxMiB; }
+  if(t.drawEvery!==undefined){ if(!Number.isInteger(t.drawEvery)||t.drawEvery<2||t.drawEvery>40)throw new Error('Trim draw interval must be 2 to 40.'); config.drawEvery=t.drawEvery; }
+  for(const k of ['packetLog','modLock'])if(t[k]!==undefined){ if(typeof t[k]!=='string'||!isAbsolute(t[k])||/\s/.test(t[k]))throw new Error('Unsafe trim path.'); config[k]=t[k]; }
+}catch(error){ if(error.code!=='ENOENT')throw error; }
 if(!config.modLock||!config.modDir)throw new Error('The persistent renderer requires the pinned mod pack.');
 if(config.migrationBlockerUnit && (!/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,95}\.service$/.test(config.migrationBlockerUnit) || !/^[a-f0-9]{32}$/.test(config.migrationBlockerInvocation??'')))throw new Error('Invalid migration blocker unit/invocation.');
 if(!isAbsolute(config.socket??'') || normalize(config.socket)!==config.socket || config.socket.length>=104 || !config.socket.endsWith('.sock')) throw new Error('Configure a private local socket.');
@@ -54,13 +61,13 @@ const gated={
     if(earlier!=='clear')return {status:'Error',sampledAt:Date.now(),inWorld:false,afk:{active:false,ready:false,flow:'migration-unverified'}};
     return view;
   },
-  async action(op){
+  async action(op,options){
     if(op==='stop' && engine.status().status==='Stopped' && config.migrationBlockerUnit){
       const earlier=await temporary();
       if(earlier==='active')return (await temporary('stop'))==='clear';
       if(earlier!=='clear')return false;
     }
-    return engine.action(op);
+    return engine.action(op,options);
   }
 };
 const bridge=createRenderedControlServer(gated).listen(config.socket);

@@ -1,5 +1,6 @@
 import { createServer, request } from 'node:http';
 import { isAbsolute, normalize } from 'node:path';
+import { parsePublicServerAddress } from './rendered-connection-choice.mjs';
 
 export const RENDERED_ACTIONS = Object.freeze(['start', 'stop', 'start-afk', 'afk-start', 'afk-stop']);
 const OPS = new Set(RENDERED_ACTIONS);
@@ -76,12 +77,16 @@ export function createRenderedControlServer(engine) {
     if (incoming.method !== 'POST') return reply(response,405,{error:'Unsupported method.'});
     let data;
     try { data = JSON.parse(await tinyBody(incoming,LIMIT)); } catch { return reply(response,400,{error:'Invalid rendered action.'}); }
-    if (!data || Array.isArray(data) || Object.keys(data).length !== 1 || !OPS.has(data.action)) return reply(response,400,{error:'Invalid rendered action.'});
+    const custom = data?.server !== undefined, join = data?.onJoinAfk !== undefined;
+    if (!data || Array.isArray(data) || Object.keys(data).length !== 1 + custom + join || !OPS.has(data.action) ||
+        (custom && (data.action !== 'start' || parsePublicServerAddress(data.server)?.address !== data.server)) ||
+        (join && (data.onJoinAfk !== true || !['start','start-afk'].includes(data.action)))) return reply(response,400,{error:'Invalid rendered action.'});
     if (busy) return reply(response,409,{error:'A rendered operation is already pending.'});
     busy = true;
     try {
       // No profile names, file paths, free-form commands, or environment variables are passed through.
-      const result = await engine.action(data.action);
+      const { action, ...options } = data;
+      const result = custom || join ? await engine.action(action, options) : await engine.action(action);
       if (result === false) return reply(response,409,{error:'Rendered action not permitted in this state.'});
       return reply(response,200,{accepted:true});
     } catch { return reply(response,503,{error:'Rendered action failed.'}); }
@@ -114,7 +119,7 @@ export async function askRendered(socketPath, action, telemetry = false) {
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 export const chatInput = data => data && Object.keys(data).length===3 && uuid(data.session) && uuid(data.id) &&
   typeof data.text==='string' && data.text.length>0 && data.text.length<=256 && data.text.trim()===data.text &&
-  !data.text.startsWith('/') && !/[\p{Cc}\p{Cf}\p{Cs}§]/u.test(data.text);
+  data.text!=='/' && !/[\p{Cc}\p{Cf}\p{Cs}§]/u.test(data.text);
 function cleanChat(value, sending) {
   if (sending) return {result:['submitted','rejected','unknown'].includes(value?.result)?value.result:'rejected'};
   const state=['ready','read-only','offline','hidden','unavailable'].includes(value?.state)?value.state:'unavailable';

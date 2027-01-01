@@ -1,0 +1,34 @@
+:root {
+  --sp-menu: linear(0, 0.047, 0.151, 0.282, 0.418, 0.547, 0.66, 0.755, 0.837, 0.895, 0.938, 0.969, 0.99, 1.003, 1.011, 1.015, 1.016, 1.015, 1.014, 1.012, 1.009, 1.007, 1.005, 1.004, 1.003, 1.002, 1.001, 1.001, 1);
+  --sp-menu-t: 395ms;
+  --sp-sheet: linear(0, 0.047, 0.153, 0.278, 0.419, 0.553, 0.665, 0.766, 0.848, 0.91, 0.956, 0.986, 1.008, 1.02, 1.026, 1.028, 1.027, 1.024, 1.02, 1.016, 1.013, 1.009, 1.007, 1.004, 1.003, 1.001, 1, 1, 1);
+  --sp-sheet-t: 386ms;
+  --sp-toast: linear(0, 0.069, 0.227, 0.423, 0.619, 0.792, 0.928, 1.024, 1.08, 1.109, 1.114, 1.104, 1.084, 1.061, 1.039, 1.02, 1.005, 0.995, 0.99, 0.987, 0.987, 0.989, 0.991, 0.994, 0.996, 0.998, 1, 1.001, 1);
+  --sp-toast-t: 559ms;
+  --sp-page: linear(0, 0.044, 0.146, 0.274, 0.418, 0.546, 0.66, 0.756, 0.834, 0.895, 0.941, 0.975, 0.996, 1.01, 1.017, 1.021, 1.021, 1.02, 1.017, 1.014, 1.011, 1.009, 1.007, 1.005, 1.003, 1.002, 1.001, 1, 1);
+  --sp-page-t: 453ms;
+}
+/* Glass layers (liquidglass.dev lg-panel) */
+#lgx-wall { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--lg-wall, var(--wall)) center / cover no-repeat; }
+html.lgx .lgx-host { isolation: isolate; }
+.lgx-rel { position: relative; }
+html.lgx lg-panel.lgx-glass { position: absolute !important; inset: 0; z-index: -1; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; min-width: 0; min-height: 0; width: auto; height: auto; display: block; color: inherit; flex: none; --lg-shadow-2: none; }
+.lgx-glass > .lg-panel__body { display: none; }
+/* Gliding indicator: the only hover effect on a list */
+.lgx-glide > .lgx-pill { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .2s; margin: 0; padding: 0; flex: none;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent), 0 6px 18px rgb(0 0 0 / .14); }
+.lgx-glide > :not(.lgx-pill) { position: relative; z-index: 1; }
+#lgx-credit { margin: 0; padding: 14px 16px 18px; text-align: center; font-size: 12px; opacity: .55; }
+#lgx-credit a { text-decoration: underline; }
+/* Springs for things that appear (same constants as liquidglass.dev) */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes lgx-menu { from { opacity: 0; transform: translateY(-6px) scale(.92); filter: blur(6px); } 40% { opacity: 1; filter: none; } to { opacity: 1; transform: none; } }
+  @keyframes lgx-sheet { from { opacity: 0; transform: translateY(18px) scale(.94); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+  @keyframes lgx-toast { from { opacity: 0; transform: translateY(-42px) scale(.9, 1.08); } 35% { opacity: 1; } to { opacity: 1; transform: none; } }
+  html.lgx :is(.fi-dropdown-panel, .fi-global-search-results-ctn, [data-slot='dropdown-menu-content'], [data-slot='popover-content'], [data-slot='select-content'], [data-slot='context-menu-content']) { animation: lgx-menu var(--sp-menu-t) var(--sp-menu) backwards; }
+  html.lgx :is(.fi-modal-open .fi-modal:not(.fi-modal-slide-over) .fi-modal-window, .fi-modal.fi-modal-open:not(.fi-modal-slide-over) .fi-modal-window), html.lgx [data-slot='dialog-content'][data-state='open'], html.lgx [data-slot='alert-dialog-content'][data-state='open'], html.lgx body.fieldstation dialog[open] { animation: lgx-sheet var(--sp-sheet-t) var(--sp-sheet) backwards; }
+  html.lgx :is(.fi-no-notification, body.fieldstation #notice:not([hidden])) { animation: lgx-toast var(--sp-toast-t) var(--sp-toast) backwards; }
+  html.lgx .fi-toggle > div:first-child, html.lgx [data-slot='switch-thumb'] { transition: translate var(--sp-toast-t) var(--sp-toast), transform var(--sp-toast-t) var(--sp-toast), width .2s; }
+}
+@media (prefers-reduced-motion: reduce) { .lgx-pill { transition: none !important; } }

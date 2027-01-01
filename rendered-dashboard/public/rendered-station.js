@@ -61,7 +61,8 @@ function createRenderedStation({ action }) {
       startStatus.hidden = !current || !showCamera;
       if (current) {
         const flow = current.afk?.flow;
-        const busy = ['Starting','Stopping'].includes(current.status) || flow === 'waiting-for-world-and-target';
+        const noScript = current.connection?.scriptAvailable === false;
+        const busy = noScript || ['Starting','Stopping'].includes(current.status) || flow === 'waiting-for-world-and-target';
         start.disabled = pending || busy || ['temporary-renderer-active','migration-unverified'].includes(flow) || current.afk?.active === true || current.controlAvailable === false;
         start.textContent = current.afk?.active === true ? 'AFK active' : 'Start AFK';
         const messages = { 'waiting-for-world-and-target':'Waiting for the rendered client and saved aim.',
@@ -70,10 +71,10 @@ function createRenderedStation({ action }) {
           'arm-declined':'The current target or client state changed. AFK did not start.',
           'temporary-renderer-active':'The temporary renderer is still active. Use Stop before starting the managed session.',
           'migration-unverified':'The previous session could not be checked. Starting is blocked.' };
-        startStatus.textContent = messages[flow] || '';
+        startStatus.textContent = noScript ? 'The AFK script only runs on DonutSMP.' : messages[flow] || '';
         const active = current.afk?.active === true;
         switcher.setAttribute('aria-checked', String(active));
-        switcher.disabled = pending || (!active && (current.status !== 'Running' || current.inWorld !== true || current.afk?.ready !== true));
+        switcher.disabled = pending || noScript || (!active && (current.status !== 'Running' || current.inWorld !== true || current.afk?.ready !== true));
         details.textContent = active ? 'Attack held · aim unchanged' : current.inWorld ? 'Ready when the axe and aim are in place.' : 'Join a world to start.';
       }
       const show = Boolean(current && showCamera);
