@@ -101,10 +101,11 @@ def renew(path, name):
     msa['accessToken'] = fresh['access_token']
     msa['refreshToken'] = fresh.get('refresh_token') or msa['refreshToken']
     msa['expireTimeMs'] = int((time.time() + int(fresh['expires_in'])) * 1000)
-    for key in DERIVED:
+    save(path, data)                  # keep the rotated refresh token whatever happens next
+    check_xbox(config, fresh['access_token'])
+    for key in DERIVED:               # only once Xbox answers: during an outage the cache may be all that works
         account.pop(key, None)
     save(path, data)
-    check_xbox(config, fresh['access_token'])
 
 def drop_expiring(path, margin=1800):
     """Before a launch: forget cached tokens that would expire during it. No network."""
@@ -119,6 +120,24 @@ def drop_expiring(path, margin=1800):
                 changed = True
     if changed:
         save(path, data)
+
+def restore_selection(slot, path):
+    """A failed refresh can leave the launcher with no selected account, and then every launch stops with
+    "You need an account to play the game" although the account is still saved. Select it again."""
+    last = os.path.join(os.path.dirname(os.path.dirname(path)), 'last', '.accounts.json')
+    if not os.path.exists(last):
+        return
+    with open(last) as f:
+        data = json.load(f)
+    if data['accounts']['latest']:
+        return
+    with open(path) as f:
+        names = list(json.load(f)['accounts'])
+    wanted = [n for n in names if n.lower() == slot.lower()] or (names if len(names) == 1 else [])
+    if wanted:
+        data['accounts']['latest'] = [{'provider': 'default', 'name': wanted[0]}]
+        save(last, data)
+        say(slot, 'the launcher had lost its selected account, selected', wanted[0], 'again')
 
 def stores():
     """slot id -> account file, for every saved account"""
@@ -157,6 +176,7 @@ def before_start(slot, now):
     if not path:
         return
     try:
+        restore_selection(slot, path)
         drop_expiring(path)
     except (OSError, ValueError, KeyError, TypeError) as e:
         say(slot, 'could not trim cached tokens:', type(e).__name__)
@@ -202,14 +222,14 @@ def tick(clients, states, now):
         stopped = not c or (c.get('status') == 'Stopped' and not s.get('mid_restart'))
         if stopped and now - health.get(slot, {}).get('tried', 0) > KEEPALIVE:
             diagnose(slot, 'routine refresh while stopped', now)
-        elif c and c.get('status') == 'Error' and not c.get('autoAfk'):
+        elif c and c.get('status') == 'Error' and not c.get('autoAfk') and now - errored[slot] >= 60:
             diagnose(slot, 'start failed', now)
         elif health.get(slot, {}).get('ok') is False and stopped:
             diagnose(slot, 'retrying failed check', now)
         h = health.get(slot, {})
         rows.append({'slot': slot, 'name': (c or {}).get('username') or slot, 'ok': h.get('ok'),
                      'checked': int(h.get('checked', 0)), 'cause': h.get('cause'),
-                     'needsOwner': bool(h.get('needsOwner')), 'alert': alert_for(slot, c, s, now)})
+                     'needsOwner': bool(h.get('needsOwner')), 'transient': bool(h.get('transient')), 'alert': alert_for(slot, c, s, now)})
     publish(rows, now)
 
 last_alerts = {}
@@ -234,6 +254,6 @@ def load():
     try:
         for row in json.loads(pathlib.Path(REPORT).read_text())['accounts']:
             health[row['slot']] = {'tried': row['checked'], 'checked': row['checked'], 'ok': row['ok'],
-                                   'cause': row['cause'], 'needsOwner': row['needsOwner']}
+                                   'cause': row['cause'], 'needsOwner': row['needsOwner'], 'transient': row.get('transient', False)}
     except (OSError, ValueError, KeyError, TypeError):
         pass

@@ -64,5 +64,22 @@ class Sessions(unittest.TestCase):
         m.tick([c], {}, now); self.assertIsNone(self.rows()[0]['alert'])
         m.tick([c], {}, now + 70); self.assertIn('failed to start', self.rows()[0]['alert'])
 
+    def test_xbox_outage_keeps_cached_tokens(self):
+        def down(c, a): raise m.AuthError('Xbox Live sign-in unreachable (URLError)', transient=True)
+        m.check_xbox = down
+        m.diagnose('a', 'test')
+        a = self.account()
+        self.assertIn('xblUserToken', a); self.assertEqual(a['msaToken']['refreshToken'], 'r2')
+
+    def test_lost_account_selection_is_restored_before_a_start(self):
+        root = tempfile.mkdtemp()
+        os.makedirs(root + '/default'); os.makedirs(root + '/last')
+        path = root + '/default/.accounts.json'
+        os.rename(self.path, path); m.stores = lambda: {'a': path}
+        last = root + '/last/.accounts.json'
+        json.dump({'accounts': {'latest': []}, 'version': 0}, open(last, 'w'))
+        m.before_start('a', time.time())
+        self.assertEqual(json.load(open(last))['accounts']['latest'], [{'provider': 'default', 'name': 'A'}])
+
 if __name__ == '__main__':
     unittest.main()
